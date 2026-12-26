@@ -1,0 +1,8 @@
+{
+  "schema": "squad-agent-provenance/v1",
+  "schema_version": 1,
+  "revision": 1,
+  "generated_at": "1970-01-01T00:00:00.000Z",
+  "agents": {},
+  "transaction_id": "880843d2-4428-4acc-9658-3a55499beb21"
+}
