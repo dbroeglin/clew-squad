@@ -43,6 +43,10 @@ if ($Fast) {
   }
 }
 
+# The desktop crate embeds ui/dist at compile time, so Rust checks need a UI
+# build first.
+if ($runRust -and -not (Test-Path ui/dist)) { $runUi = $true }
+
 if ($runRust) {
   # A cargo outside rustup silently ignores rust-toolchain.toml.
   $expected = (Select-String -Path rust-toolchain.toml -Pattern '^channel *= *"(.*)"').Matches[0].Groups[1].Value
@@ -58,11 +62,6 @@ installation. See README.md "Building locally".
 "@
     exit 1
   }
-
-  Invoke-Step 'cargo fmt' { cargo fmt --all --check }
-  Invoke-Step 'cargo clippy' { cargo clippy --workspace --all-targets --all-features --locked -- -D warnings }
-  Invoke-Step 'cargo test' { cargo test --workspace --all-features --locked }
-  Invoke-Step 'DTO drift' { cargo run --quiet --locked -p clew-core --features typegen --example export_api_types -- --check }
 }
 
 if ($runUi) {
@@ -70,7 +69,7 @@ if ($runUi) {
     Write-Error 'check: node not found; install Node.js 22.12+ (see README.md)'
     exit 1
   }
-  $pnpm = if (Get-Command pnpm -ErrorAction SilentlyContinue) { @('pnpm') } else { @('corepack', 'pnpm') }
+  $pnpm = @(if (Get-Command pnpm -ErrorAction SilentlyContinue) { 'pnpm' } else { 'corepack', 'pnpm' })
   $pnpmExe = $pnpm[0]
   $pnpmArgs = @($pnpm | Select-Object -Skip 1)
 
@@ -81,10 +80,19 @@ if ($runUi) {
     Invoke-Step 'typecheck' { & $pnpmExe @pnpmArgs typecheck }
     Invoke-Step 'ui tests' { & $pnpmExe @pnpmArgs test }
     Invoke-Step 'ui build' { & $pnpmExe @pnpmArgs exec vite build --logLevel warn }
-    # Add e2e and desktop smoke tests here once they exist; CI runs this script.
   } finally {
     Pop-Location
   }
 }
+
+if ($runRust) {
+  Invoke-Step 'cargo fmt' { cargo fmt --all --check }
+  Invoke-Step 'cargo clippy' { cargo clippy --workspace --all-targets --all-features --locked -- -D warnings }
+  Invoke-Step 'cargo test' { cargo test --workspace --all-features --locked }
+  Invoke-Step 'DTO drift' { cargo run --quiet --locked -p clew-core --features typegen --example export_api_types -- --check }
+}
+
+# Add e2e and desktop bundle/smoke tests here once they exist; CI runs this
+# script, so they then run on every PR.
 
 Write-Host "`ncheck: all checks passed"

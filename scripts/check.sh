@@ -43,6 +43,10 @@ if $fast; then
   fi
 fi
 
+# The desktop crate embeds ui/dist at compile time, so Rust checks need a UI
+# build first.
+if $run_rust && [ ! -d ui/dist ]; then run_ui=true; fi
+
 step() { printf '\n==> %s\n' "$*"; }
 
 if $run_rust; then
@@ -63,11 +67,6 @@ EOF
       exit 1
       ;;
   esac
-
-  step "cargo fmt";    cargo fmt --all --check
-  step "cargo clippy"; cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
-  step "cargo test";   cargo test --workspace --all-features --locked
-  step "DTO drift";    cargo run --quiet --locked -p clew-core --features typegen --example export_api_types -- --check
 fi
 
 if $run_ui; then
@@ -85,8 +84,17 @@ if $run_ui; then
   step "typecheck";        "${pnpm[@]}" typecheck
   step "ui tests";         "${pnpm[@]}" test
   step "ui build";         "${pnpm[@]}" exec vite build --logLevel warn
-  # Add e2e and desktop smoke tests here once they exist; CI runs this script.
   cd "$root"
 fi
+
+if $run_rust; then
+  step "cargo fmt";    cargo fmt --all --check
+  step "cargo clippy"; cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+  step "cargo test";   cargo test --workspace --all-features --locked
+  step "DTO drift";    cargo run --quiet --locked -p clew-core --features typegen --example export_api_types -- --check
+fi
+
+# Add e2e and desktop bundle/smoke tests here once they exist; CI runs this
+# script, so they then run on every PR.
 
 printf '\ncheck: all checks passed\n'
