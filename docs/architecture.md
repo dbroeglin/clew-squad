@@ -1,6 +1,6 @@
 # Architecture overview
 
-Status: draft v2 (2026-12-30, revised after owner decisions and review). Owner: Kaveh. Requirements: [`requirements.md`](requirements.md) (cross-cutting) and epic issues (`FR-*`). Decisions: [`adr/`](adr/README.md).
+Status: draft v2.1 (2026-12-30, revised after owner decisions and review). Owner: Kaveh. Requirements: [`requirements.md`](requirements.md) (cross-cutting) and epic issues (`FR-*`). Decisions: [`adr/`](adr/README.md).
 
 ## 1. Principles
 
@@ -36,7 +36,8 @@ flowchart LR
 
   subgraph Core["crates/ (Rust)"]
     API["core: app service API<br/>(use cases, DTOs)"]
-    Content["content: packs, parser,<br/>validator, IDs"]
+    Ids["ids: stable ID types"]
+    Content["content: packs, parser,<br/>validator"]
     Learner["learner: events, progress,<br/>mastery, overlay store"]
     Features["features: tutor, planner,<br/>gamification"]
     AI["ai: Provider trait<br/>Copilot SDK impl"]
@@ -44,6 +45,8 @@ flowchart LR
     Features --> Content
     Features --> Learner
     Features --> AI
+    Content --> Ids
+    Learner --> Ids
   end
 
   Cmd --> API
@@ -62,8 +65,9 @@ flowchart LR
 
 ```text
 crates/
+  ids/         # stable ID types (PackId, ItemId, global refs, fragments); no other crate deps
   core/        # application service API: use cases + serde DTOs shared by both shells
-  content/     # pack manifest, Markdown/front-matter parsing, IDs, validator (also a CLI bin)
+  content/     # pack manifest, Markdown/front-matter parsing, validator (also a CLI bin)
   learner/     # event log, progress, mastery estimates, enrichment overlay store
   features/    # tutor (hint policy), planner (spaced repetition), gamification rules
   ai/          # Provider trait, CopilotProvider (copilot-sdk), FakeProvider for tests
@@ -76,7 +80,7 @@ packs/
 docs/        # requirements, architecture, ADRs, privacy/ai-data-inventory.md
 ```
 
-Dependency rule: `content` and `learner` do not depend on each other or on `features`/`ai`. `features` depends on `content`, `learner`, `ai`. `core` depends on all. Shells depend only on `core`. `learner` depends on `content` only for the `ItemId` type (or both depend on a tiny `ids` module inside `core`, to be decided at scaffolding).
+Dependency rule: `ids` depends on no other workspace crate. `content` and `learner` depend on `ids` only: not on each other, nor on `features`, `ai` or `core` ([ADR-0006](adr/0006-separate-features-content-learner-model.md)). `features` depends on `ids`, `content`, `learner`, `ai`. `core` depends on all. Shells depend only on `core`. The graph has no cycles.
 
 The DTOs in `core` are the API contract. TypeScript types are generated from them (for example with `ts-rs` or `specta`) so both adapters stay in sync. Streaming (AI tokens) uses Tauri events on desktop and SSE on web.
 
@@ -133,7 +137,8 @@ The body is Markdown with `$…$` / `$$…$$` math. The format will be specified
 |---|---|---|
 | Installed packs | `<app data>/packs/<pack-id>/` (or a user-chosen folder) | server `--data-dir/packs/` |
 | Learner space (per-device events, plan, overlay) | `<app data>/learner/<profile>/` | server `--data-dir/learner/<profile>/` |
-| Settings, consent records | `<app data>/settings.yaml` | server `--data-dir/settings.yaml` |
+| App settings | `<app data>/settings.yaml` | server `--data-dir/settings.yaml` |
+| Consent records | `<app data>/learner/<profile>/consent.yaml` ([ADR-0012](adr/0012-learner-data-storage-format.md), [ADR-0014](adr/0014-cloud-ai-consent-gate.md)) | server `--data-dir/learner/<profile>/consent.yaml` |
 | Copilot credentials (pilot) | managed by the Copilot runtime from the Copilot CLI login (CLI store and SDK `base_directory`); the app never writes them | same, for the OS user running the server |
 | App-managed secrets (later: OAuth tokens, BYOK keys) | OS keychain | server-side secret store |
 | Web session token | — | per-launch, in memory (ADR-0015) |
@@ -156,7 +161,7 @@ The body is Markdown with `$…$` / `$$…$$` math. The format will be specified
 ## 8. Contract tests and local server hardening
 
 - A shared TypeScript contract test suite, written against `CoreApi`, runs against the Tauri adapter and the HTTP adapter ([ADR-0002](adr/0002-rust-core-tauri-axum.md)).
-- `apps/server` binds to loopback, checks `Host`/`Origin`, requires a per-launch session token, and refuses to start unless the Copilot client is in `ClientMode::Empty` ([ADR-0015](adr/0015-web-mode-self-hosted-single-user.md)).
+- `apps/server` binds to loopback only (network access is deferred until multi-user web mode), checks `Host`/`Origin`, requires a per-launch session token, and refuses to start unless the Copilot client is in `ClientMode::Empty` ([ADR-0015](adr/0015-web-mode-self-hosted-single-user.md)).
 
 ## 9. Layout extensibility
 

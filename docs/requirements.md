@@ -63,7 +63,7 @@ These rules bind every feature that shows hints or calls AI (tutor, free questio
 | POL-HINT-03 | **Authored first.** Authored hints are shown verbatim, in order, before any AI hint, with no AI call. AI hints are given only on request, after the ladder is exhausted or when there is none, and never above L4. |
 | POL-HINT-04 | **Authored solutions only.** Only a pack-authored solution can be revealed, by an explicit, confirmed learner action; each reveal is logged as a learner event. |
 | POL-HINT-05 | **Provenance.** Every hint is labelled *Authored* or *AI*; a permanent note says AI hints can be wrong; learners can report a hint. |
-| POL-HINT-06 | **Provider-independent.** Compliance is enforced by the instructions the app gives the Copilot SDK (system instructions, tools), the same for every provider and model. A new provider or model needs no separate approval; the ADR-0017 evaluation verifies these instructions. |
+| POL-HINT-06 | **Provider-independent.** Compliance is enforced by the instructions the app gives the Copilot SDK (system instructions, tools), the same for every provider and model. A new provider or model needs no separate approval. Each ADR-0017 evaluation run records the provider and model used; the evaluation is re-run as a regression check whenever the provider or model changes, and a failure is fixed by changing the instructions, not by blocking the provider. |
 
 ## 5. Non-functional requirements (`NFR`)
 
@@ -83,7 +83,7 @@ These rules bind every feature that shows hints or calls AI (tutor, free questio
 | NFR-PRIV-04 | The app never writes credentials to its own files or logs. In signed-in-user mode the Copilot runtime manages its own credentials (CLI login store and the SDK `base_directory`); this is stated in the consent/onboarding text. App-managed secrets (later OAuth tokens, BYOK keys) go to the OS keychain. | #1, #9, #40 |
 | NFR-PRIV-05 | No product telemetry without opt-in. SDK client telemetry is disabled. Pilot usage metrics are local and exported only by explicit learner action. | #10, #38 |
 | NFR-PRIV-06 | The [AI data inventory](privacy/ai-data-inventory.md) is versioned and is the single source for the consent text. Any change to it bumps the consent version and re-prompts the learner. Payload tests assert each AI request matches it. | #13, #32 |
-| NFR-SEC-01 | The local web server checks `Host` and `Origin`, requires a per-launch session token, and runs the Copilot client in `ClientMode::Empty` with only our tools ([ADR-0015](adr/0015-web-mode-self-hosted-single-user.md)). | #15 |
+| NFR-SEC-01 | The local web server listens on loopback only, checks `Host` and `Origin`, requires a per-launch session token, and runs the Copilot client in `ClientMode::Empty` with only our tools ([ADR-0015](adr/0015-web-mode-self-hosted-single-user.md)). | #15 |
 | NFR-A11Y-01 | Meet Primer's accessibility guidance (WCAG 2.2 AA target): keyboard navigation, focus management, screen reader labels, contrast in both themes. | #7, #27 |
 | NFR-A11Y-02 | Math is accessible (KaTeX MathML output). | #8 |
 | NFR-A11Y-03 | Streamed tutor replies are announced through a polite screen-reader live region (announced per completed paragraph, not per token); animations respect `prefers-reduced-motion`; the layout is usable at 200 % zoom. | #7, #12 |
@@ -124,7 +124,7 @@ Pilot students are adults on personal devices with a GitHub Copilot subscription
 - Learner-data sync (Later, via private GitHub repository; FR-LEARNER-05).
 - In-app OAuth sign-in and BYOK (remote and local models) — Later, #40.
 - Relate graph database until a feature needs graph queries ([ADR-0009](adr/0009-defer-relate-graph-db.md)).
-- Hosted multi-tenant web service.
+- Hosted multi-tenant web service, and network (non-loopback) access to the web server with HTTPS, secure cookies and a configured host; both wait for multi-user web mode ([ADR-0015](adr/0015-web-mode-self-hosted-single-user.md)).
 - Shared computers / several learners per OS account.
 - Choosing snapshot vs mounted-phone capture before the pilot comparison (#29).
 - Microsoft/GitHub certifications and other subject extensions.

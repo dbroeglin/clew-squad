@@ -15,6 +15,7 @@ Features must not depend on actual course content, and the learner model must st
 - Three bounded areas with one-way dependencies: `content` (packs) and `learner` (learner state) are independent; `features` (tutor, planner, gamification) depend on both through their APIs.
 - Features use only generic content metadata (skills, prerequisites, difficulty, estimated time, hint ladder, language), never subject names or specific IDs in code.
 - The learner model stores stable IDs and activity, never content text.
+- Shared stable-ID types live in a small `ids` crate that both `content` and `learner` depend on, so neither depends on the other.
 - Enforced by crate boundaries (see [architecture](../architecture.md#3-repository-layout-proposal)) and a test that runs features against a second, non-PT sample pack.
 
 ## Consequences
