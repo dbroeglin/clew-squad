@@ -75,12 +75,13 @@ if $run_ui; then
     # shellcheck disable=SC1091
     . "${NVM_DIR:-$HOME/.nvm}/nvm.sh" >/dev/null
   fi
-  command -v node >/dev/null 2>&1 || { echo "check: node not found; install Node.js 22.12+ (see README.md)" >&2; exit 1; }
+  command -v node >/dev/null 2>&1 || { echo "check: node not found; install Node.js 22.13+ (see README.md)" >&2; exit 1; }
   if command -v pnpm >/dev/null 2>&1; then pnpm=(pnpm); else pnpm=(corepack pnpm); fi
 
   cd ui
   step "pnpm install";     "${pnpm[@]}" install --frozen-lockfile --prefer-offline
   step "i18n keys";        "${pnpm[@]}" check:i18n
+  step "lint";             "${pnpm[@]}" lint
   step "typecheck";        "${pnpm[@]}" typecheck
   step "ui tests";         "${pnpm[@]}" test
   step "ui build";         "${pnpm[@]}" exec vite build --logLevel warn

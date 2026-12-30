@@ -66,7 +66,7 @@ installation. See README.md "Building locally".
 
 if ($runUi) {
   if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
-    Write-Error 'check: node not found; install Node.js 22.12+ (see README.md)'
+    Write-Error 'check: node not found; install Node.js 22.13+ (see README.md)'
     exit 1
   }
   $pnpm = @(if (Get-Command pnpm -ErrorAction SilentlyContinue) { 'pnpm' } else { 'corepack', 'pnpm' })
@@ -77,6 +77,7 @@ if ($runUi) {
   try {
     Invoke-Step 'pnpm install' { & $pnpmExe @pnpmArgs install --frozen-lockfile --prefer-offline }
     Invoke-Step 'i18n keys' { & $pnpmExe @pnpmArgs check:i18n }
+    Invoke-Step 'lint' { & $pnpmExe @pnpmArgs lint }
     Invoke-Step 'typecheck' { & $pnpmExe @pnpmArgs typecheck }
     Invoke-Step 'ui tests' { & $pnpmExe @pnpmArgs test }
     Invoke-Step 'ui build' { & $pnpmExe @pnpmArgs exec vite build --logLevel warn }

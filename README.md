@@ -15,12 +15,20 @@ cargo build
 cargo test
 ```
 
-For the UI, install [Node.js](https://nodejs.org/) 22.12 or newer and the
-[pnpm](https://pnpm.io/installation) version pinned in `ui/package.json`.
+For the UI, install [Node.js](https://nodejs.org/) 22.13 or newer. pnpm comes
+from Corepack, which reads the version pinned in `ui/package.json`
+(`packageManager`). The Corepack bundled with Node 22.x cannot verify current
+npm registry signatures and fails with `Cannot find matching keyid`, so install
+Corepack 0.34.6 first, as CI does (Corepack 0.35 and later need Node 22.22.2
+or newer):
 
 ```sh
+npm install --global corepack@0.34.6
+corepack enable pnpm
 cd ui
+pnpm --version   # 10.32.1, from packageManager
 pnpm install
+pnpm lint
 pnpm build
 pnpm test
 ```
@@ -57,13 +65,13 @@ describes stream behavior and how each adapter registers the shared suite.
 
 `scripts/check.sh` (or `scripts/check.ps1` on Windows) runs every check CI
 runs: `cargo fmt`, `cargo clippy -D warnings`, `cargo test`, the DTO `--check`
-above, and, in `ui/`, the i18n key check, `tsc`, `pnpm test` and the Vite
+above, and, in `ui/`, the i18n key check, ESLint, `tsc`, `pnpm test` and the Vite
 build. It stops if `cargo` is not the rustup toolchain pinned in
 `rust-toolchain.toml` (for example, Homebrew's `rust` formula shadowing rustup;
 run `brew uninstall rust`).
 
 ```sh
-scripts/check.sh          # everything (about 10 s warm, 35 s cold)
+scripts/check.sh          # everything (about 20 s warm; several minutes cold)
 scripts/check.sh --fast   # only Rust and/or UI, based on files changed since origin/main
 ```
 
@@ -77,7 +85,7 @@ git config core.hooksPath .githooks
 
 - [CI](.github/workflows/ci.yml) runs `scripts/check.sh` on Linux for every
   pull request, and on macOS, Windows and Linux for pushes to `main`, nightly
-  and on demand. It uses Node.js 22.12, the minimum in `ui/package.json`.
+  and on demand. It uses Node.js 22.13, the minimum in `ui/package.json`.
   Changes that touch only Markdown, `docs/` or `.squad/` skip it. Its
   *Dependency audit* job runs `cargo deny check` ([`deny.toml`](deny.toml)) and
   `pnpm audit --audit-level high`.

@@ -8,6 +8,6 @@
 - Every PR description must cite a requirement ID (`FR-*`, `NFR-*`, `POL-*`, `PILOT-*`) or say *Engineering enabler*; a failing check enforces it. Dependabot PRs are exempt.
 - Dependency gates: `cargo deny` (`deny.toml`; new licenses need an explicit allowlist edit) and `pnpm audit --audit-level high`. Dependabot: weekly grouped updates for Cargo, `ui/` and Actions.
 - CodeQL is not added: code scanning needs GitHub Code Security on a private repo. Revisit if the repo becomes public or the plan changes.
-- Coverage is deferred. UI lint (ESLint + Prettier) is left to #30: ESLint 10 needs Node 22.13+, above the current 22.12 minimum.
+- Coverage is deferred. ESLint (from #49) runs in `scripts/check.sh`; Prettier is left to #30.
 - `cargo` must be the rustup toolchain pinned in `rust-toolchain.toml`; the script stops otherwise rather than working around it.
 - Optional pre-push hook: `git config core.hooksPath .githooks`.
