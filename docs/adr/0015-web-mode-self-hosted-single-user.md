@@ -4,7 +4,7 @@
 - Date: 2026-12-30 (accepted with fixes 2026-12-30)
 - Deciders: Dominique Broeglin, Kaveh
 - Requirements: FR-WEB-01, FR-WEB-02, NFR-PORT-02, NFR-SEC-01
-- Issues: #15, epic #28, decision #18
+- Issues: #15, epic #28, decision #18 (closed)
 
 ## Context
 

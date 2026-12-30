@@ -4,7 +4,7 @@
 - Date: 2026-12-30
 - Deciders: Dominique Broeglin, Kaveh, Lisa
 - Requirements: FR-TUTOR-02, FR-TUTOR-03, FR-TUTOR-12, FR-TUTOR-13, PILOT-04, PILOT-M2
-- Issues: #11, #12, epic #24
+- Issues: #11, #12, #33, #38, epic #24
 
 ## Context
 

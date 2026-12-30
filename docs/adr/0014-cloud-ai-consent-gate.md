@@ -4,7 +4,7 @@
 - Date: 2026-12-30 (revised 2026-12-30: data inventory, adults)
 - Deciders: Dominique Broeglin, Kaveh
 - Requirements: NFR-PRIV-01..06, FR-CAPTURE-04, PILOT-01
-- Issues: #13, epic #29
+- Issues: #13, #32, #37, epic #29
 
 ## Context
 

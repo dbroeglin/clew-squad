@@ -4,7 +4,7 @@
 - Date: 2026-12-30 (revised 2026-12-30 after owner decisions and fact check)
 - Deciders: Dominique Broeglin, Kaveh, Sucrose
 - Requirements: FR-TUTOR-06..08, NFR-LOCAL-02, NFR-PRIV-04..05, NFR-SEC-01
-- Issues: spike #1, #9, #10, epic #24
+- Issues: spike #1, #9, #10, epic #24, BYOK epic #40
 
 ## Context
 

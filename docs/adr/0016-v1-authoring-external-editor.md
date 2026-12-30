@@ -4,7 +4,7 @@
 - Date: 2026-12-30
 - Deciders: Dominique Broeglin, Kaveh
 - Requirements: FR-AUTHOR-01..04, FR-CONTENT-06
-- Issues: epic #21
+- Issues: #34, #35, epic #21, full editor epic #41
 
 ## Context
 

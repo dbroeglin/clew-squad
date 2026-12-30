@@ -4,7 +4,7 @@
 - Date: 2026-12-30 (accepted with fixes 2026-12-30)
 - Deciders: Dominique Broeglin, Kaveh
 - Requirements: FR-LEARNER-01..06, FR-OVERLAY-04
-- Issues: #14, decision #18
+- Issues: #14, decision #18 (closed)
 
 ## Context
 

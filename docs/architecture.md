@@ -151,7 +151,7 @@ The body is Markdown with `$…$` / `$$…$$` math. The format will be specified
   - Linux builds need OpenSSL 3; no static musl.
 - Hint flow ([ADR-0017](adr/0017-hint-and-solution-policy.md)): authored hints verbatim first (no AI call, offline), then labelled AI hints on request, capped at L4; only authored solutions are revealed.
 - Every AI call passes the consent check and is built from the fields listed in the versioned [AI data inventory](privacy/ai-data-inventory.md); payload tests enforce it ([ADR-0014](adr/0014-cloud-ai-consent-gate.md)).
-- Open items tracked in spike #1: `ClientMode::Empty` behaviour, signed/notarised macOS build, model availability.
+- Open items tracked in spike #1 (BYOK and in-app sign-in: epic #40): `ClientMode::Empty` behaviour, signed/notarised macOS build, model availability.
 
 ## 8. Contract tests and local server hardening
 

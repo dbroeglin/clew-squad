@@ -224,3 +224,25 @@ Pilot students are adults on personal devices with a GitHub Copilot subscription
 4. **SDK preview churn**: copilot-sdk 2.0.x is a preview; budget for breaking changes.
 5. **Pack licensing defaults** for curated packs (which SPDX licence?).
 6. **Minimum OS versions** and whether pilot students' laptops allow installing unsigned/early builds.
+
+## 8. Issue tracking
+
+Milestones: **M1 Walking skeleton** and **M2 Learning core** are internal steps; **v1 Pilot** is the first release to pilot students; **Later** is post-pilot.
+
+| Epic | Area | Milestone |
+|---|---|---|
+| #20 | Walking skeleton (demo script and exit criteria) | M1 |
+| #27 | Look and feel: Primer shell | M1 |
+| #21 | Content packs and authoring | M2 / Pilot |
+| #22 | Student enrichment overlay | M2 |
+| #23 | Learner model and revision planning | M2 |
+| #24 | Tutoring and progressive hints | M2 |
+| #26 | Internationalisation (EN + FR) | M2 |
+| #28 | Web build and server | M2 |
+| #25 | Gamification, pilot subset | Pilot |
+| #29 | Capture pilot | Pilot |
+| #39 | Gamification after pilot | Later |
+| #40 | In-app sign-in and BYOK (remote and local models) | Later |
+| #41 | Full in-app authoring editor | Later |
+
+M1 issues: #1–#17, #30–#32 (#18 closed). M2: #33 (FR-TUTOR-12), #34 (validator), #36 (NFR-PERF-01 benchmark). Pilot: #19 (RAI, NFR-WELL-01), #35 (FR-AUTHOR-01/02), #37 (PILOT-01..06), #38 (PILOT-M1..M3).
