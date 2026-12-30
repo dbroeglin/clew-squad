@@ -1,44 +1,47 @@
 # 0004. Copilot SDK v2 on the Rust side behind a provider abstraction
 
-- Status: Accepted (runtime details pending spike)
-- Date: 2026-12-30
+- Status: Accepted (packaging details pending spike #1)
+- Date: 2026-12-30 (revised 2026-12-30 after owner decisions and fact check)
 - Deciders: Dominique Broeglin, Kaveh, Sucrose
-- Requirements: FR-TUTOR-06..08, NFR-LOCAL-02, NFR-PRIV-04..05
+- Requirements: FR-TUTOR-06..08, NFR-LOCAL-02, NFR-PRIV-04..05, NFR-SEC-01
 - Issues: spike #1, #9, #10, epic #24
 
 ## Context
 
-We want the Microsoft Copilot SDK v2 for AI (text, images, decisions), starting with GitHub Copilot inference only, while keeping moving parts minimal and BYOK possible later. AI cannot run in the browser.
+We use the Microsoft Copilot SDK v2 for AI, starting with GitHub Copilot inference only, with minimal moving parts and BYOK later. AI cannot run in the browser.
 
-Verified from the [SDK README](https://github.com/microsoft/copilot-sdk) and [Rust README](https://github.com/microsoft/copilot-sdk/tree/main/rust) on 2026-12-30:
+Verified from the [SDK README](https://github.com/microsoft/copilot-sdk), [Rust README](https://github.com/microsoft/copilot-sdk/tree/main/rust) and fact check (2026-12-30):
 
-- Rust crate `copilot-sdk` (`cargo add copilot-sdk`), Rust ≥ 1.94.
-- Default feature `bundled-in-process`: the native Copilot runtime is bundled and loaded **in process** through a C ABI, JSON-RPC in memory. No separate Copilot CLI install and no Node.js. No crash isolation or sandbox.
-- Alternatives: spawned child process (`RuntimeConnection::SpawnedStdio`/`SpawnedTcp`) or an external `copilot-runtime --server` over TCP.
-- Linux runtime builds need OpenSSL 3 development files; static-CRT musl cannot `dlopen`.
-- Auth: signed-in user (stored `copilot` CLI OAuth credentials), OAuth GitHub App user tokens, `COPILOT_GITHUB_TOKEN`/`GH_TOKEN`/`GITHUB_TOKEN`, or BYOK (OpenAI, Microsoft Foundry, Anthropic…). A Copilot subscription is required unless BYOK.
-- Message attachments (images) are supported. Client telemetry can be disabled.
-- [managed-copilot-sdk](https://github.com/patniko/managed-copilot-sdk) runs stock SDK agents behind a gateway (Aspire locally, Azure) where callers sign in with GitHub and use their own entitlement; it is TypeScript/Node-based.
-
-**Unverified (spike required):** a non-coding client mode or reliable tool lock-down (examples use `ClientMode::CodingAgent`); packaging, signing and notarising the native runtime in Tauri bundles; redistribution terms; per-user isolation when one server serves several learners; model availability for Copilot Free/Education.
+- Rust crate `copilot-sdk`, **2.0.x preview**; Rust ≥ 1.94.
+- Default feature `bundled-in-process`: the native Copilot runtime is bundled and loaded **in process** (C ABI, JSON-RPC in memory). No separate runtime process, no Node.js. No crash isolation: a runtime panic or abort kills the app. Alternatives: `RuntimeConnection::SpawnedStdio`/`SpawnedTcp`, or an external `copilot-runtime --server`.
+- Linux runtime builds need OpenSSL 3 (dev files at build time); static-CRT musl cannot `dlopen`, so no static musl builds.
+- Auth: signed-in user (credentials from the `copilot` CLI login), OAuth GitHub App user tokens, `COPILOT_GITHUB_TOKEN`/`GH_TOKEN`/`GITHUB_TOKEN`, or BYOK. A Copilot subscription is required unless BYOK. In signed-in-user mode the runtime manages and may store credentials under its `base_directory`; the app does not control that storage.
+- Redistribution: the SDK is MIT; the bundled runtime may be redistributed under the GitHub Copilot CLI License if unmodified and the licence file is shipped.
+- Image attachments supported; client telemetry can be disabled.
+- macOS: loading the bundled native library in a hardened-runtime, notarised app may conflict with library validation — **unverified**.
+- [managed-copilot-sdk](https://github.com/patniko/managed-copilot-sdk) runs stock SDK agents behind a gateway with per-caller GitHub sign-in (Node-based); reference only.
 
 ## Decision
 
-- All AI runs in Rust (`crates/ai`). The UI calls feature-level operations (`next_hint`, `ask_tutor`), never models or prompts directly.
-- `ai::Provider` trait with `CopilotProvider` (copilot-sdk, in-process runtime by default) and `FakeProvider` for tests. BYOK is a later provider configuration.
-- Each learner signs in with their own GitHub account and Copilot entitlement (students via GitHub Education). Tokens are kept in the OS keychain.
-- Tutor sessions disable all file, shell and network tools; the tutor gets only the tools we define.
-- Hosting with managed-copilot-sdk is a reference for a future multi-user web deployment, not a v1 dependency.
+- All AI runs in Rust (`crates/ai`). The UI calls feature-level operations (`next_hint`, `ask_tutor`), never models or prompts.
+- `ai::Provider` trait with `CopilotProvider` and `FakeProvider` (tests). BYOK with remote **and** local models is a planned Later epic and must fit the same trait.
+- **Pin an exact `copilot-sdk` version** (`=2.0.x`), upgrade deliberately, and track breaking changes in the changelog of each upgrade PR.
+- **Sign-in (pilot): reuse the existing Copilot CLI login** (signed-in-user mode). The learner must have the Copilot CLI installed and logged in once; the app detects and explains a missing login or entitlement. In-app OAuth and BYOK come later.
+- **Lock the agent down:** use `ClientMode::Empty`; set `available_tools` to an allowlist of our own tools only; disable skills, memory and custom agents; give each session an empty, app-owned working directory; disable client telemetry. A test asserts no built-in tool is exposed to a tutor session.
+- **Transport is configurable:** in-process by default; `SpawnedStdio` as a fallback selectable by configuration (for crash isolation or if macOS signing blocks in-process loading).
+- Ship the runtime unmodified with its licence file. Linux builds link OpenSSL 3; no static musl.
+- Spike #1 exit criterion: a **signed and notarised macOS build** plus Windows and Linux builds that run a tutor session.
 
 ## Consequences
 
-- No extra process or install on desktop; one dependency carries the runtime.
-- In-process runtime: a runtime crash takes down the app. Fallback: switch to `SpawnedStdio` if the spike shows instability.
+- No extra install besides the Copilot CLI login for the pilot (stated in NFR-LOCAL-02 and onboarding).
+- Preview SDK: expect breaking changes; the provider trait contains them.
+- In-process crash risk mitigated by the configurable transport.
 - Usage counts against each learner's Copilot allowance.
-- Provider trait keeps BYOK and local models possible.
 
 ## Alternatives considered
 
-- **Call model APIs directly (OpenAI/Azure)** — needs keys per student, more code; SDK already supports BYOK.
+- **Own OAuth GitHub App now** — more setup; deferred.
+- **Call model APIs directly** — needs per-student keys; SDK supports BYOK anyway.
 - **Node.js SDK sidecar** — extra runtime and process.
-- **Local models only** — heavier install, weaker quality for French maths/physics now.
+- **Local models only** — heavier install, weaker quality now; planned as BYOK option later.

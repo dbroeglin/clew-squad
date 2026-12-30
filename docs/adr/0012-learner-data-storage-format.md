@@ -1,37 +1,38 @@
 # 0012. Learner data as git-friendly files
 
-- Status: Proposed
-- Date: 2026-12-30
-- Deciders: Kaveh (awaiting Dominique Broeglin)
+- Status: Accepted
+- Date: 2026-12-30 (accepted with fixes 2026-12-30)
+- Deciders: Dominique Broeglin, Kaveh
 - Requirements: FR-LEARNER-01..06, FR-OVERLAY-04
-- Issues: confirmation #18, #14
+- Issues: #14, decision #18
 
 ## Context
 
 Learner data is local now and synced via a private GitHub repository later ([ADR-0008](0008-local-first-learner-model.md)). Formats should merge well and stay human-readable.
 
-## Decision (proposed)
-
-Learner space layout:
+## Decision
 
 ```text
 learner/<profile>/
-  profile.yaml             # display name, locale, settings
-  consent.yaml             # consent records (what, when, version)
-  events/2026-12.jsonl     # append-only activity events, one JSON object per line, monthly files
-  plan.yaml                # current revision plan
-  overlay/<item>.md        # enrichments (Markdown + front matter)
+  profile.yaml                       # display name, locale, settings
+  consent.yaml                       # consent records (inventory/consent version, when)
+  devices/<device-id>/events/2026-12.jsonl   # append-only events written only by that device
+  plan.yaml                          # current revision plan
+  overlay/<item>.md                  # enrichments (Markdown + front matter)
+  cache/                             # derived views, rebuildable, git-ignored
 ```
 
-- Events are the source of truth; progress, mastery and XP are derived and may be cached in a rebuildable `cache/` directory (git-ignored).
-- Each event has a ULID, timestamp, type and item ID, so merges from several devices are conflict-free unions.
+- Events are the source of truth; progress, mastery and streaks are derived.
+- Each device writes **only its own** event files (`devices/<device-id>/…`), so git sync never edits the same file from two devices. Readers merge all devices' events ordered by timestamp, then ULID.
+- Each event has a ULID, timestamp, device ID, type and item ID.
+- Files edited on several devices (`profile.yaml`, `plan.yaml`, overlay) can still conflict on sync; the sync design (Later) must handle them (last-writer-wins with a conflict notice, or per-device plan files).
 
 ## Consequences
 
-- Trivial to sync with git, inspect, export and delete.
+- Simple to inspect, export, delete and sync with git.
 - Derived views must be recomputed or cached; fine at expected volumes.
 
 ## Alternatives considered
 
-- **SQLite** — fast queries, but binary file merges badly with git sync; could still be used as the rebuildable cache.
-- **Single JSON file** — merge conflicts.
+- **Single shared event file** — git conflicts on concurrent appends.
+- **SQLite** — fast queries but binary merges; acceptable only as the rebuildable cache.

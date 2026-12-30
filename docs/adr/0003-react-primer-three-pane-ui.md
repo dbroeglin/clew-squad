@@ -13,7 +13,7 @@ The look and feel should follow GitHub Primer and resemble the GitHub Copilot Ap
 ## Decision
 
 - React + `@primer/react`, Primer primitives and design tokens; light/dark themes from Primer, following the OS by default.
-- Three panes: **left** sidebar (courses, study sessions), **centre** (course content, exercises, hints), **right** (tutor/AI interaction).
+- Three panes: **left** sidebar (courses; study sessions from M2), **centre** (course content, exercises, hints), **right** (tutor/AI interaction).
 - Panes are defined in one layout configuration; views are registered and position-independent, so the layout can later become resizable, collapsible or configurable.
 - Build tooling: Vite (Proposed detail, confirm at scaffolding).
 

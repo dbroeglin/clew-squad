@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-30
 - Deciders: Dominique Broeglin, Kaveh
-- Requirements: NFR-PORT-01..04, NFR-LOCAL-02, NFR-SIMPLE-01
+- Requirements: NFR-PORT-01..04, FR-WEB-01, NFR-LOCAL-02, NFR-SIMPLE-01
 - Issues: #2, #3, #15, epic #28
 
 ## Context
@@ -17,11 +17,12 @@ The app is desktop first but must also run as a web app, using Rust and TypeScri
 - Web: `apps/server`, a thin axum server that maps HTTP routes/SSE to the same core API and serves the built UI.
 - UI: a single TypeScript `CoreApi` interface with a Tauri adapter (`invoke`/events) and an HTTP adapter (`fetch`/SSE). UI code never imports Tauri APIs outside the adapter.
 - TypeScript DTO types are generated from Rust (tool chosen at scaffolding, e.g. `ts-rs` or `specta`).
+- A **shared contract test suite** (TypeScript, written once against `CoreApi`) runs against both the Tauri adapter and the HTTP adapter, so the shells cannot drift.
 
 ## Consequences
 
 - Same behaviour on desktop and web; shells stay small and testable.
-- Two adapters to maintain; streaming needs two mechanisms (Tauri events, SSE).
+- Two adapters to maintain (kept honest by the shared contract tests); streaming needs two mechanisms (Tauri events, SSE).
 - Desktop-only capabilities (keychain, camera, file dialogs) need web equivalents or graceful absence, declared as capabilities in the API.
 
 ## Alternatives considered

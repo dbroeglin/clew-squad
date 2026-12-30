@@ -1,26 +1,31 @@
 # 0015. Web mode is self-hosted and single-user first
 
-- Status: Proposed
-- Date: 2026-12-30
-- Deciders: Kaveh (awaiting Dominique Broeglin)
-- Requirements: NFR-PORT-02, NFR-PRIV-01..04
-- Issues: confirmation #18, #15
+- Status: Accepted
+- Date: 2026-12-30 (accepted with fixes 2026-12-30)
+- Deciders: Dominique Broeglin, Kaveh
+- Requirements: FR-WEB-01, FR-WEB-02, NFR-PORT-02, NFR-SEC-01
+- Issues: #15, epic #28, decision #18
 
 ## Context
 
-The web build must start in M1 and share the core. Hosting it for many users raises authentication, per-user Copilot tokens, isolation and data-protection questions that the desktop app avoids.
+The web build must start in M1 and share the core. Multi-user hosting raises authentication, per-user Copilot tokens, isolation and data-protection questions. A localhost server is still reachable by other local processes and by malicious web pages (DNS rebinding, CSRF).
 
-## Decision (proposed)
+## Decision
 
-- `apps/server` targets a **single learner per server instance** first: run locally (`localhost`) or on a machine the learner controls; data in `--data-dir`.
-- Authentication: GitHub OAuth (device flow or web flow) on first use; token stored server-side in a secret store or encrypted file, never in the browser beyond a session cookie.
-- Multi-user hosting (e.g. by a school) is a later decision; evaluate the [managed-copilot-sdk](https://github.com/patniko/managed-copilot-sdk) gateway pattern (per-caller GitHub sign-in and entitlement) then.
+- `apps/server` serves **one learner per instance**, bound to `127.0.0.1` by default; data in `--data-dir`.
+- AI uses the same Copilot CLI login as desktop ([ADR-0004](0004-copilot-sdk-ai-provider.md)) of the OS user running the server.
+- **Localhost hardening:**
+  - Reject requests whose `Host` is not the bound loopback host/port; reject cross-origin `Origin` on all state-changing and streaming routes.
+  - A random per-launch session token is printed in the launch URL, exchanged for an `HttpOnly`, `SameSite=Strict` cookie; every API route requires it.
+  - The Copilot client **must** run in `ClientMode::Empty` with our tool allowlist only; the server refuses to start otherwise.
+- Binding to a non-loopback address requires an explicit flag and a warning; multi-user hosting (e.g. by a school) is a later decision, evaluating the managed-copilot-sdk gateway pattern.
 
 ## Consequences
 
-- Same data model and privacy posture as desktop; minimal new surface.
-- Not yet a shared hosted service for a class.
+- Same data model and privacy posture as desktop, with a small, defended surface.
+- Not a shared hosted service for a class yet.
 
 ## Alternatives considered
 
-- **Multi-tenant hosted service now** — larger privacy review, more moving parts, not needed for the pilot.
+- **Unauthenticated localhost** — exposed to DNS rebinding and other local processes.
+- **Multi-tenant hosted service now** — larger privacy review, not needed for the pilot.

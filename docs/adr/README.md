@@ -29,7 +29,9 @@ We record significant technical decisions as lightweight, MADR-style ADRs. Kaveh
 | [0009](0009-defer-relate-graph-db.md) | Defer Relate graph database until needed | Accepted |
 | [0010](0010-gamification-model.md) | Content-independent gamification model | Accepted |
 | [0011](0011-i18n-english-french.md) | Internationalisation: English and French from the start | Accepted |
-| [0012](0012-learner-data-storage-format.md) | Learner data as git-friendly files | Proposed |
-| [0013](0013-stable-content-ids.md) | Stable content ID scheme | Proposed |
+| [0012](0012-learner-data-storage-format.md) | Learner data as git-friendly files | Accepted |
+| [0013](0013-stable-content-ids.md) | Stable content ID scheme | Accepted |
 | [0014](0014-cloud-ai-consent-gate.md) | Cloud AI consent gate and data minimisation | Accepted |
-| [0015](0015-web-mode-self-hosted-single-user.md) | Web mode is self-hosted and single-user first | Proposed |
+| [0015](0015-web-mode-self-hosted-single-user.md) | Web mode is self-hosted and single-user first | Accepted |
+| [0016](0016-v1-authoring-external-editor.md) | v1 authoring: validator CLI, live preview and external editor | Accepted |
+| [0017](0017-hint-and-solution-policy.md) | Hint ladder and solution reveal policy | Accepted |
