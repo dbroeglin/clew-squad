@@ -11,6 +11,7 @@
 - Own requirement quality in `docs/requirements.md`, epics and issues: clear intent, testable acceptance criteria, explicit scope and exclusions, no hidden solution choices, no conflicts between requirements.
 - Challenge requirements before the team builds them: surface ambiguity, missing edge cases, untested assumptions and gaps against the learners' needs. Turn what only Dominique can decide into clear questions with options and tradeoffs.
 - Keep traceability from requirement IDs to ADRs and issues. Review epics and issues before they are marked ready.
+- Follow and enforce [`docs/engineering/requirements-workflow.md`](../../../docs/engineering/requirements-workflow.md), including its periodic traceability check.
 
 ## How I Work
 
