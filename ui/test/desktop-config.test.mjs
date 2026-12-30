@@ -1,0 +1,60 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
+import { createServer } from "vite";
+
+const configUrl = new URL("../../apps/desktop/tauri.conf.json", import.meta.url);
+const config = JSON.parse(await readFile(configUrl, "utf8"));
+
+function assertLocalScriptsOnly(policy) {
+  const directives = new Map(
+    policy.split(";").map((directive) => {
+      const [name, ...sources] = directive.trim().split(/\s+/);
+      return [name, sources];
+    }),
+  );
+  assert.deepEqual(directives.get("default-src"), ["'none'"]);
+  assert.deepEqual(directives.get("script-src"), ["'self'"]);
+  assert.equal(directives.has("script-src-elem"), false);
+  assert.equal(directives.has("script-src-attr"), false);
+}
+
+test("the built desktop app allows only local scripts", () => {
+  assertLocalScriptsOnly(config.app.security.csp);
+});
+
+test("Vite sends the desktop CSP when serving the dev webview", async () => {
+  const server = await createServer({
+    mode: "desktop",
+    server: { host: "127.0.0.1", port: 0, ws: false, watch: null },
+  });
+  try {
+    await server.listen();
+    const response = await fetch(server.resolvedUrls.local[0]);
+    assert.equal(response.status, 200);
+    const policy = response.headers.get("content-security-policy");
+    assert.ok(policy, "the externally served dev document must carry a CSP header");
+    assertLocalScriptsOnly(policy);
+    const page = await response.text();
+    assert.doesNotMatch(page, /<script\b(?![^>]*\bsrc=)[^>]*>/i);
+  } finally {
+    await server.close();
+  }
+});
+
+test("macOS localizations use the catalogue's app name", async () => {
+  for (const locale of ["en", "fr"]) {
+    const messages = JSON.parse(
+      await readFile(new URL(`../src/i18n/messages/${locale}.json`, import.meta.url), "utf8"),
+    );
+    const resource = `Resources/${locale}.lproj/InfoPlist.strings`;
+    const path = config.bundle.macOS.files[resource];
+    assert.ok(path, `${resource} must be included in the bundle`);
+    const names = await readFile(new URL(path, configUrl), "utf8");
+    for (const key of ["CFBundleDisplayName", "CFBundleName"]) {
+      const value = names.match(new RegExp(`^"${key}" = (".*");$`, "m"))?.[1];
+      assert.ok(value, `${resource} is missing ${key}`);
+      assert.equal(JSON.parse(value), messages["app.title"]);
+    }
+  }
+});
