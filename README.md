@@ -5,10 +5,12 @@ See the [architecture overview](docs/architecture.md) for the application bounda
 
 ## Building locally
 
-Install [rustup](https://rustup.rs/) and make sure its tools are on your `PATH`.
-From the repository root, rustup selects the Rust version in `rust-toolchain.toml`.
+Install [rustup](https://rustup.rs/) and put its `cargo` and `rustc` shims before
+any system Rust installation on your `PATH`. From the repository root, check
+that `cargo --version` matches `rust-toolchain.toml` before building.
 
 ```sh
+cargo --version
 cargo build
 cargo test
 ```
