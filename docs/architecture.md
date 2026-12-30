@@ -141,7 +141,7 @@ The body is Markdown with `$…$` / `$$…$$` math. The format will be specified
 ## 7. AI integration
 
 - `ai::Provider` trait: `hint(request) -> stream`, `chat(request) -> stream`, later `read_capture(image)`. The trait takes feature-level requests (exercise text, hint level, policy), not raw prompts from the UI.
-- `CopilotProvider` uses the Rust `copilot-sdk` crate. Verified from the SDK README (2026-12-30): default feature `bundled-in-process` loads the native Copilot runtime in-process over a C ABI (no separate CLI install, no Node.js); subprocess (`SpawnedStdio`/`SpawnedTcp`) and external TCP runtime are alternatives; Rust ≥ 1.94; auth via signed-in user, OAuth GitHub App user token, env token, or BYOK; image attachments supported. **Unverified**: tool lock-down for a non-coding tutor session, bundling/signing in Tauri, behaviour with several users on one server. See [ADR-0004](adr/0004-copilot-sdk-ai-provider.md).
+- `CopilotProvider` uses the Rust `copilot-sdk` crate. Verified from the SDK README (2026-12-30): default feature `bundled-in-process` loads the native Copilot runtime in-process over a C ABI (no separate CLI install, no Node.js); subprocess (`SpawnedStdio`/`SpawnedTcp`) and external TCP runtime are alternatives; Rust ≥ 1.94; auth via signed-in user, OAuth GitHub App user token, env token, or BYOK; image attachments supported. **Unverified**: tool lock-down for a non-coding tutor session, bundling/signing in Tauri, behaviour with several users on one server. See [ADR-0004](adr/0004-copilot-sdk-ai-provider.md) and spike #1.
 - All calls pass a consent check and a data-minimisation step in `features` before reaching the provider ([ADR-0014](adr/0014-cloud-ai-consent-gate.md)).
 
 ## 8. Layout extensibility

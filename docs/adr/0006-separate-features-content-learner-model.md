@@ -4,6 +4,7 @@
 - Date: 2026-12-30
 - Deciders: Dominique Broeglin, Kaveh
 - Requirements: FR-LEARNER-02, FR-PLAN-04, NFR-PORT-04
+- Issues: #2, #5
 
 ## Context
 

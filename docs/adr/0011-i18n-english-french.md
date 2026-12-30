@@ -4,6 +4,7 @@
 - Date: 2026-12-30
 - Deciders: Dominique Broeglin, Kaveh, Chiori
 - Requirements: FR-I18N-01..05
+- Issues: #16, epic #26
 
 ## Context
 

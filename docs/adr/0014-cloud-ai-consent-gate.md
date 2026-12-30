@@ -4,6 +4,7 @@
 - Date: 2026-12-30
 - Deciders: Dominique Broeglin, Kaveh
 - Requirements: NFR-PRIV-01..05, FR-CAPTURE-04
+- Issues: #13, epic #29
 
 ## Context
 

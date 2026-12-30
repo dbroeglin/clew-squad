@@ -4,6 +4,7 @@
 - Date: 2026-12-30
 - Deciders: Dominique Broeglin, Kaveh
 - Requirements: NFR-PORT-01..04, NFR-LOCAL-02, NFR-SIMPLE-01
+- Issues: #2, #3, #15, epic #28
 
 ## Context
 

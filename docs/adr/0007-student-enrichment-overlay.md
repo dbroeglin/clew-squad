@@ -4,6 +4,7 @@
 - Date: 2026-12-30
 - Deciders: Dominique Broeglin, Kaveh
 - Requirements: FR-OVERLAY-01..05
+- Issues: epic #22
 
 ## Context
 

@@ -4,6 +4,7 @@
 - Date: 2026-12-30
 - Deciders: Dominique Broeglin, Kaveh
 - Requirements: FR-GAME-01..07, NFR-WELL-01
+- Issues: RAI review #19, epic #25
 
 ## Context
 

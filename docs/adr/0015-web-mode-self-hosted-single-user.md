@@ -4,6 +4,7 @@
 - Date: 2026-12-30
 - Deciders: Kaveh (awaiting Dominique Broeglin)
 - Requirements: NFR-PORT-02, NFR-PRIV-01..04
+- Issues: confirmation #18, #15
 
 ## Context
 

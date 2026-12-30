@@ -4,6 +4,7 @@
 - Date: 2026-12-30
 - Deciders: Dominique Broeglin, Kaveh
 - Requirements: FR-LEARNER-01..06, NFR-LOCAL-01, NFR-PRIV-02
+- Issues: #14, epic #23
 
 ## Context
 

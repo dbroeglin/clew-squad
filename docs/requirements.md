@@ -163,14 +163,18 @@ All rules are driven by content metadata (skills, difficulty, estimated time) an
 - Mobile apps.
 - Automated grading of full written solutions.
 
-## 6. Open questions
+## 6. Issue tracking
 
-1. **Copilot SDK runtime in Tauri bundles**: packaging, code signing and notarisation of the bundled native runtime library on macOS/Windows; redistribution terms. Spike required.
-2. **Copilot SDK client mode**: the Rust examples use `ClientMode::CodingAgent`. Is there a chat-only mode, and how do we disable file/shell tools for a tutor session? Spike required.
+Epics: walking skeleton #20, content packs & authoring #21, enrichment overlay #22, learner model & planning #23, tutoring & hints #24, gamification #25, i18n #26, Primer shell #27, web build & server #28, capture pilot #29. M1 issues: #1–#18. RAI review of gamification: #19.
+
+## 7. Open questions
+
+1. **Copilot SDK runtime in Tauri bundles**: packaging, code signing and notarisation of the bundled native runtime library on macOS/Windows; redistribution terms. Spike required (#1).
+2. **Copilot SDK client mode**: the Rust examples use `ClientMode::CodingAgent`. Is there a chat-only mode, and how do we disable file/shell tools for a tutor session? Spike required (#1).
 3. **Sign-in flow**: OAuth GitHub App (device flow) owned by the project vs relying on an existing `copilot` CLI login. Who owns the GitHub App registration?
 4. **Web mode hosting**: self-hosted single-user (proposed) vs school-hosted multi-user. A multi-user host needs per-user auth and likely the managed-copilot-sdk gateway pattern.
 5. **Hint policy source of truth**: how much the AI may deviate from an authored hint ladder.
-6. **Learner data format**: proposed append-only event log + Markdown notes ([ADR-0012](adr/0012-learner-data-storage-format.md)); confirm vs SQLite.
+6. **Learner data format**: proposed append-only event log + Markdown notes ([ADR-0012](adr/0012-learner-data-storage-format.md)); confirm vs SQLite (#18).
 7. **Pack licensing** for shared packs (suggest a `license` field in the manifest).
 8. **Minimum OS versions** and whether school-managed computers allow installing the app.
 9. **Copilot entitlement for minors / under-18 students** through GitHub Education: eligibility to be confirmed per student.

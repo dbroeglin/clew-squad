@@ -4,6 +4,7 @@
 - Date: 2026-12-30
 - Deciders: Kaveh (awaiting Dominique Broeglin)
 - Requirements: FR-CONTENT-03, FR-AUTHOR-03, FR-LEARNER-02, FR-OVERLAY-02
+- Issues: confirmation #18, #4
 
 ## Context
 

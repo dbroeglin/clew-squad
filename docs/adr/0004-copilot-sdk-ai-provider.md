@@ -4,6 +4,7 @@
 - Date: 2026-12-30
 - Deciders: Dominique Broeglin, Kaveh, Sucrose
 - Requirements: FR-TUTOR-06..08, NFR-LOCAL-02, NFR-PRIV-04..05
+- Issues: spike #1, #9, #10, epic #24
 
 ## Context
 
