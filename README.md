@@ -45,7 +45,14 @@ would be blocked by the desktop content security policy.
 
 For a Rust-only debug build without the dev server, first run `pnpm build` in
 `ui/`, then run `cargo run -p clew-desktop --features custom-protocol` from the
-repository root. The web server is still a stub.
+repository root.
+
+To open the UI in web mode (FR-WEB-01), run `pnpm build` in `ui/`, then
+`cargo run -p clew-server` from the repository root and open the printed URL.
+The server listens on `127.0.0.1` only (ADR-0015). The URL carries a per-launch
+token that the browser exchanges for a session cookie, so open the URL printed
+by the current run. Until the M1 core service lands, API calls return an
+`internal` error.
 
 ## Core API contracts
 
@@ -60,6 +67,8 @@ pnpm --dir ui test
 
 The [adapter contract](docs/architecture.md#8-contract-tests-and-local-server-hardening)
 describes stream behavior and how each adapter registers the shared suite.
+`pnpm test` builds and starts a scripted `clew-server` (`cargo` must be on
+`PATH`) and runs the suite against the HTTP adapter.
 
 ## Continuous integration
 
