@@ -44,12 +44,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # docs/architecture.md: Linux builds link against OpenSSL 3.
-      - name: Install OpenSSL 3
+      # docs/architecture.md: Linux builds link against OpenSSL 3. The rest
+      # are the Tauri prerequisites (https://v2.tauri.app/start/prerequisites/).
+      - name: Install Linux build dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libssl-dev pkg-config
+          sudo apt-get install -y --no-install-recommends libssl-dev pkg-config libwebkit2gtk-4.1-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev
           openssl version | grep -E '^OpenSSL 3\.'
 
       # Installs the channel and components pinned in rust-toolchain.toml.

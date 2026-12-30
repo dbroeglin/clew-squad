@@ -19,10 +19,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install OpenSSL 3
+      # Same as the Linux job in ci.yml: OpenSSL 3 and the Tauri prerequisites.
+      - name: Install Linux build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libssl-dev pkg-config
+          sudo apt-get install -y --no-install-recommends libssl-dev pkg-config libwebkit2gtk-4.1-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev
 
       # Installs the channel and components pinned in rust-toolchain.toml.
       - name: Install Rust toolchain
