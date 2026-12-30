@@ -2,6 +2,10 @@
 
 Follow the [repository Git workflow](../docs/engineering/git-workflow.md) for all work in this app. The bundled [Squad Git workflow](skills/git-workflow/SKILL.md) describes the upstream npm project's `dev`/`insiders` model and does not apply here.
 
+## Requirements workflow
+
+Follow the [requirements workflow](../docs/engineering/requirements-workflow.md). Cross-cutting rules (NFR, privacy, hint policy, pilot) live in [`docs/requirements.md`](../docs/requirements.md); feature requirements (`FR-*`) live in their epic issue. Cite requirement IDs instead of copying text, and update the epic, `docs/requirements.md`, ADR or AI data inventory in the same change when behaviour changes.
+
 <!-- squad:copilot-instructions:start -->
 # Copilot Coding Agent — Squad Instructions
 
