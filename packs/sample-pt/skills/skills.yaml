@@ -1,0 +1,6 @@
+skills:
+  - id: skill-theoreme-spectral
+    label: Diagonaliser une matrice symétrique réelle
+  - id: skill-iterations-matricielles
+    label: Exploiter une diagonalisation pour étudier une suite
+    prerequisites: [skill-theoreme-spectral]
