@@ -1,0 +1,11 @@
+[package]
+name = "clew-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+clew-ai = { path = "../ai" }
+clew-content = { path = "../content" }
+clew-learner = { path = "../learner" }
