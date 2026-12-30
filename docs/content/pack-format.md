@@ -24,12 +24,23 @@ Status: v0 (2026-12-30). Owner: Lisa (content), Kaveh (format review). Decision:
       iterations.solution.md    # hints and solution of that exercise (§ 7)
 ```
 
-- Each directory under `chapters/` is one chapter. Chapters are ordered by directory name; use a numeric prefix (`01-`, `02-`) to set the order.
-- In a chapter directory, `index.md` is the chapter, a file ending in `.solution.md` is a solution file, and any other `.md` file is an exercise. Exercises are ordered by file name.
+- Only direct children are read. Each directory directly under `chapters/` is one chapter, and each `.md` file directly in a chapter directory is an item. A subdirectory inside a chapter directory is an error in v0. Other (non-`.md`) files are ignored in v0.
+- Every chapter directory must contain `index.md`. In a chapter directory, `index.md` is the chapter, a file ending in `.solution.md` is a solution file, and any other `.md` file is an exercise.
+- Chapters are ordered by directory name and exercises by file name, comparing the UTF-8 names byte by byte (case-sensitive). Use a numeric prefix (`01-`, `02-`) to set the order.
 - File and directory names give only the type and order. An item's identity is always its `id` (ADR-0013): renaming or moving a file keeps its ID.
 - Naming a solution file after its exercise (`<name>.solution.md`) is a convention for authors. The link to the exercise is its `exercise` field (§ 7), not its file name.
 - Files are UTF-8. Every `.md` item starts with a YAML front-matter block between `---` lines.
 - Images (`assets/`) are not part of v0 (FR-CONTENT-09, M2).
+
+### Headings and errors
+
+These rules apply to every `.md` item and are the same for the parser (#5) and the validator (#34).
+
+- **Errors.** Breaking a structural rule in § 2–8 (layout, front matter, headings, annotations, IDs) is an error, reported with the file and line. A pack with errors does not load.
+- **Structural headings.** Only ATX headings (`#` to `######`) at the document root give structure. Headings inside blockquotes, lists or other containers are ordinary content. A setext heading (text underlined with `===` or `---`) at the document root is an error.
+- **Title.** The body has exactly one level-1 heading, and it is the first heading. Before it, only blank lines and author notes (§ 8) may appear.
+- **No unclaimed content.** All content after the title belongs to the part of the item described in § 5–7. Content that no rule claims is an error, never silently dropped.
+- Headings to which § 5–7 give no role (for example level 3 and below in an exercise, level 4 and below in a solution file) are ordinary content of the block they are in. An annotation on such a heading is misplaced (§ 8).
 
 ## 3. Manifest: `pack.yaml`
 
@@ -84,7 +95,7 @@ skills: [skill-theoreme-spectral, skill-iterations-matricielles]
 Ce chapitre relie la réduction des matrices symétriques réelles à l'étude de suites vectorielles.
 ```
 
-Front matter: `id` (required), `skills` (optional list of skill IDs), `license` (optional, § 3). The first level-1 heading is the chapter title; the rest of the body is the chapter introduction.
+Front matter: `id` (required), `skills` (optional list of skill IDs), `license` (optional, § 3). The level-1 heading is the chapter title; everything after it is the chapter introduction. Other headings in a chapter are ordinary content and take no annotation.
 
 ## 6. Exercise
 
@@ -119,8 +130,10 @@ Statement shared by all questions…
 
 Body:
 
-- The first level-1 heading is the exercise title.
-- **Parts.** A level-2 heading annotated with `id=` starts a part (question). The part runs until the next level-1 or level-2 heading. Text before the first part is the statement shared by all parts. An exercise without annotated parts is a single question.
+- The level-1 heading is the exercise title.
+- **Parts.** A level-2 heading annotated with `id=` starts a part (question). The part runs until the next level-2 heading or the end of the file. Content between the title and the first part is the statement shared by all parts.
+- **Exercise with parts.** If any level-2 heading carries `id=`, every level-2 heading in the file must be an annotated part; an unannotated level-2 heading, before or after the first part, is an error.
+- **Single question.** If no level-2 heading carries `id=`, the exercise is one question, addressed by the exercise ID. No part is created, and level-2 headings are ordinary content of the statement.
 - The exercise file never contains hints or the solution.
 
 ## 7. Solution file: hints and solution
@@ -150,14 +163,14 @@ Front matter: `id` (required), `exercise` (required: the ID of the exercise it b
 
 Body:
 
-- The first level-1 heading is a title for authors; the app does not need to show it.
-- **Hint ladder.** The level-2 heading annotated `section=hints` holds the hints. Each level-3 heading in it, annotated with `id=` and `level=`, starts one hint, which runs until the next heading of level 1, 2 or 3. The heading text is a label for authors; learners see the hint's content.
+- The level-1 heading is a title for authors; the app does not need to show it. After it, only blank lines and author notes may appear before the first section.
+- **Sections.** Every level-2 heading must carry `section=hints` or `section=solution`, and each value appears at most once. A section runs until the next level-2 heading or the end of the file. Both sections are optional; a file with hints but no `section=solution` means the exercise has no authored solution.
+- **Hint ladder.** The `section=hints` section holds the hints. Only blank lines and author notes may appear before its first hint. Every level-3 heading in it must carry `id=` and `level=` and starts one hint, which runs until the next level-2 or level-3 heading or the end of the file. The heading text is a label for authors; learners see the hint's content.
   - `level` is `L1` (nudge), `L2` (strategy), `L3` (step) or `L4` (near-solution), as defined in POL-HINT-01 and ADR-0017.
   - Hints are shown in file order, one per request (POL-HINT-03). Levels must not decrease along the ladder. A ladder may skip a level or hold several hints at one level.
   - No hint may contain the final answer or a complete solution (POL-HINT-02).
   - Hint IDs are fragments of the **exercise**, not of the solution file: `hint-1` here is `ex-iterations#hint-1`.
-- **Authored solution.** The level-2 heading annotated `section=solution` holds the authored solution, which runs until the next level-1 or level-2 heading. It is shown only after an explicit, confirmed learner action (POL-HINT-04). In it, a level-3 heading may carry `part=<part-id>` to mark which part it answers. In v0 the whole solution is revealed at once.
-- Both sections are optional and appear at most once. A file with hints but no `section=solution` means the exercise has no authored solution. The app ignores content outside these sections.
+- **Authored solution.** The `section=solution` section holds the authored solution. It is shown only after an explicit, confirmed learner action (POL-HINT-04). In it, a level-3 heading may carry `part=<part-id>` to mark which part it answers, or no annotation. In v0 the whole solution is revealed at once.
 
 ## 8. IDs and references (ADR-0013)
 
@@ -174,22 +187,29 @@ Body:
 
 ### Annotation syntax
 
-An annotation is an HTML comment at the end of an ATX heading line (`#` to `######`):
+An annotation is an HTML comment at the end of a structural heading line (§ 2):
 
 ```markdown
 ### Indice 1 <!-- id=hint-1 level=L1 -->
 ```
 
-The comment holds space-separated `key=value` pairs. Keys are lowercase letters; values match `[A-Za-z0-9-]+`. v0 keys:
+**Annotation or author note.** An HTML comment is an annotation candidate when it ends the line of an ATX heading at the document root (only spaces may follow it) and its first whitespace-separated token starts with a lowercase key and `=` (`[a-z]+=`). Any other HTML comment, including one whose first token has no `=`, is an author note and is ignored.
+
+An annotation candidate is checked as follows; any failure is an error (§ 2):
+
+- Every token is a `key=value` pair: the key is lowercase letters, the value matches `[A-Za-z0-9-]+`, tokens are separated by spaces.
+- Each key appears at most once.
+- Each key is a v0 key and is allowed on that heading (table below). An annotation on a heading where no key is allowed, such as a level-1 heading, a chapter heading, a level-3 heading in an exercise or a level-4 heading in a solution file, is misplaced.
+- Required keys are present.
 
 | Key | Allowed on | Value |
 |---|---|---|
-| `id` | exercise level-2 heading (part); level-3 heading under `section=hints` (hint) | fragment ID |
+| `id` | exercise level-2 heading (part), where it is required once the exercise has parts (§ 6); level-3 heading under `section=hints` (hint), where it is required | fragment ID |
 | `level` | hint heading, where it is required | `L1` to `L4` |
-| `section` | level-2 heading in a solution file | `hints` or `solution` |
-| `part` | level-3 heading under `section=solution` | a part ID of the exercise |
+| `section` | solution-file level-2 heading, where it is required | `hints` or `solution` |
+| `part` | level-3 heading under `section=solution` (optional) | a part ID of the exercise |
 
-Unknown keys, misplaced annotations and missing required keys are errors. Other HTML comments are author notes and are ignored. Other raw HTML is not supported in v0.
+Raw HTML other than comments is not supported in v0.
 
 ## 9. Markdown and math
 
@@ -202,7 +222,8 @@ Unknown keys, misplaced annotations and missing required keys are errors. Other 
 v0 is expected to change as real use cases are implemented. Known points:
 
 1. **Per-question hints.** Hints belong to the whole exercise. A later version may let a hint target one part (for example `part=q2` on a hint heading).
-2. **Annotation typos.** A mistyped annotation looks like an ordinary HTML comment, so nothing shows it until the pack validator (#34, FR-CONTENT-06) reports it.
+2. **Annotation typos.** A comment whose first token does not start with `key=` (for example `<!-- Id=q1 -->`) is an author note (§ 8), so the typo is caught only when it leaves a structural heading unannotated (§ 6, § 7). The pack validator (#34, FR-CONTENT-06) could warn about such near-miss comments.
 3. **Math escapes.** The `\,` and `\{` pitfall in § 9 is author guidance only; the validator could warn about it.
 4. **Cross-pack references and `aliases`** (ADR-0013) are not in v0.
 5. **Images and assets** arrive with FR-CONTENT-09 (M2).
+6. **Strict unclaimed content.** The rule that content outside a known place is an error (§ 2, § 6, § 7) is a provisional v0 default chosen by Lisa, pending confirmation by Dominique, who may relax it (for example to a warning).

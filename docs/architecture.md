@@ -106,9 +106,11 @@ my-pack/
       index.md              # chapter (front matter: id, skills)
       ex-07.md              # exercise
       ex-07.solution.md     # hint ladder and solution (optional, hidden by default)
-  assets/
+  assets/                   # M2 (FR-CONTENT-09), not in format v0
     fig-07.svg
 ```
+
+This is a sketch; [Course pack format v0](content/pack-format.md) is authoritative.
 
 Exercise sketch (front matter holds only the ID, relations and metadata; the title, parts, hints and solution are Markdown):
 
