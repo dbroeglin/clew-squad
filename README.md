@@ -15,12 +15,20 @@ cargo build
 cargo test
 ```
 
-For the UI, install [Node.js](https://nodejs.org/) 22.12 or newer and the
-[pnpm](https://pnpm.io/installation) version pinned in `ui/package.json`.
+For the UI, install [Node.js](https://nodejs.org/) 22.13 or newer. pnpm comes
+from Corepack, which reads the version pinned in `ui/package.json`
+(`packageManager`). The Corepack bundled with Node 22.x cannot verify current
+npm registry signatures and fails with `Cannot find matching keyid`, so install
+Corepack 0.34.6 first, as CI does (Corepack 0.35 and later need Node 22.22.2
+or newer):
 
 ```sh
+npm install --global corepack@0.34.6
+corepack enable pnpm
 cd ui
+pnpm --version   # 10.32.1, from packageManager
 pnpm install
+pnpm lint
 pnpm build
 pnpm test
 ```
@@ -52,3 +60,13 @@ pnpm --dir ui test
 
 The [adapter contract](docs/architecture.md#8-contract-tests-and-local-server-hardening)
 describes stream behavior and how each adapter registers the shared suite.
+
+## Continuous integration
+
+[CI](.github/workflows/ci.yml) runs on every pull request on macOS, Windows and
+Linux with Node.js 22.13. It runs `cargo fmt --all --check`,
+`cargo clippy --workspace --all-targets --features clew-core/typegen --locked -- -D warnings`,
+`cargo test`, the DTO `--check` above, and, in `ui/`, `pnpm check:i18n`,
+`pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm build` and `pnpm test`.
+`rust-toolchain.toml` makes rustup install `rustfmt` and `clippy` with the
+pinned toolchain.

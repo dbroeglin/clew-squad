@@ -4,3 +4,20 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
+
+[features]
+copilot = ["dep:copilot-sdk", "dep:serde_json", "dep:tempfile"]
+
+[dependencies]
+async-stream = "0.3"
+copilot-sdk = { version = "=2.0.17-preview.18", default-features = false, features = ["bundled-in-process"], optional = true }
+futures-core = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", optional = true }
+tempfile = { version = "3", optional = true }
+tokio = { version = "1", features = ["macros", "time"] }
+tokio-util = "0.7"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt", "test-util", "io-util"] }
+tokio-stream = "0.1"

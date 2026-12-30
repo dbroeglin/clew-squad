@@ -1,0 +1,105 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust:
+    name: Rust (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # docs/architecture.md: Linux builds link against OpenSSL 3. Tauri
+      # (apps/desktop) also needs WebKitGTK and libxdo to compile.
+      - name: Install Linux dependencies (OpenSSL 3, Tauri)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libssl-dev pkg-config libwebkit2gtk-4.1-dev libxdo-dev
+          openssl version | grep -E '^OpenSSL 3\.'
+
+      - name: Format
+        run: cargo fmt --all --check
+
+      # Not --all-features: clew-desktop/custom-protocol embeds ui/dist, which
+      # this job does not build.
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --features clew-core/typegen --locked -- -D warnings
+
+      - name: Test
+        run: cargo test --workspace --features clew-core/typegen --locked
+
+      - name: Generated DTO drift
+        run: cargo run --locked -p clew-core --features typegen --example export_api_types -- --check
+
+  ui:
+    name: UI (${{ matrix.os }}, Node ${{ matrix.node }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-latest, windows-latest]
+        node: ["22.13"]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: ui
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+
+      # Uses the pnpm version pinned in ui/package.json (packageManager).
+      # The corepack bundled with Node 22.13 cannot verify current npm
+      # registry signatures. Install a newer corepack that still supports
+      # Node 22.13 into a private prefix (the Windows runner's global prefix
+      # has conflicting shims) and put its pnpm shim first on PATH.
+      - name: Enable pnpm
+        shell: bash
+        run: |
+          prefix="$RUNNER_TEMP/corepack"
+          mkdir -p "$prefix/bin"
+          npm install --prefix "$prefix" corepack@0.34.6
+          node "$prefix/node_modules/corepack/dist/corepack.js" enable --install-directory "$prefix/bin" pnpm
+          echo "$prefix/bin" >> "$GITHUB_PATH"
+
+      - name: Show pnpm version
+        run: pnpm --version
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: i18n missing keys
+        run: pnpm check:i18n
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm exec tsc --noEmit
+
+      - name: Build
+        run: pnpm build
+
+      - name: Test (includes the adapter contract suite)
+        run: pnpm test
