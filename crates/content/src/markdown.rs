@@ -80,10 +80,12 @@ pub(crate) fn scan(body: &str, first_line: usize) -> Scan {
                 depth += 1;
             }
             Event::Start(Tag::HtmlBlock) => {
-                if !body[range.clone()].trim_start().starts_with("<!--") {
-                    result
-                        .structure_errors
-                        .push((line_of(body, first_line, range.start), RAW_HTML.into()));
+                // A comment block runs to the end of the line holding `-->`, so check all of it.
+                if let Some(offset) = first_unclaimed(&body[range.clone()]) {
+                    result.structure_errors.push((
+                        line_of(body, first_line, range.start + offset),
+                        RAW_HTML.into(),
+                    ));
                 }
                 depth += 1;
             }
@@ -284,9 +286,9 @@ mod tests {
 
     #[test]
     fn reports_raw_html_but_not_comments() {
-        let body = "# T <!-- note -->\n\nText <b>bold</b> and a < b.\n\n<div>\nblock\n</div>\n\n<!-- a\nblock note -->\n\nInline <!-- a\nnote --> end, <https://example.org>, $a<b$, `<i>`.\n\n```\n<p>code</p>\n```\n";
+        let body = "# T <!-- note -->\n\nText <b>bold</b> and a < b.\n\n<div>\nblock\n</div>\n\n<!-- a\nblock note -->\n\nInline <!-- a\nnote --> end, <https://example.org>, $a<b$, `<i>`.\n\n```\n<p>code</p>\n```\n\n<!-- c\n--><b>x</b>\n";
         let lines: Vec<_> = scan(body, 1).structure_errors.iter().map(|e| e.0).collect();
-        assert_eq!(lines, [3, 3, 5]);
+        assert_eq!(lines, [3, 3, 5, 20]);
     }
 
     #[test]
