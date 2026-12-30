@@ -5,13 +5,14 @@
   "type": "module",
   "packageManager": "pnpm@10.32.1",
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=22.13.0"
   },
   "scripts": {
     "dev": "vite",
     "tauri": "cd ../apps/desktop && tauri",
     "build": "node scripts/check-i18n.mjs && tsc --noEmit && vite build",
     "check:i18n": "node scripts/check-i18n.mjs",
+    "lint": "eslint .",
     "test": "node --test --experimental-strip-types --disable-warning=ExperimentalWarning \"test/*.test.{mjs,ts}\" \"tests/*.test.{mjs,ts}\""
   },
   "dependencies": {
@@ -20,11 +21,16 @@
     "react-intl": "^13.0.1"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@tauri-apps/cli": "^2.13.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.1",
     "typescript": "~6.0.3",
+    "typescript-eslint": "^8.79.0",
     "vite": "^8.4.6"
   }
 }
