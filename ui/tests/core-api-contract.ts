@@ -98,6 +98,11 @@ async function grantConsent(api: CoreApi) {
   const { inventoryVersion } = await api.consentStatus();
   const granted = await api.giveConsent({ inventoryVersion });
   assert(granted.granted === true && granted.inventoryVersion === inventoryVersion, "consent not granted");
+  const status = await api.consentStatus();
+  assert(
+    status.granted === true && status.inventoryVersion === inventoryVersion,
+    "consent status did not reflect the grant for the current inventory version",
+  );
 }
 
 /** Register the returned cases in the adapter's test runner with a per-case timeout. */

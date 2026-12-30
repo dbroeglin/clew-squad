@@ -11,11 +11,21 @@ const partial = {
 const failed = { kind: "error", error: { code: "networkUnavailable" } };
 const failureCase = "keeps partial text and reports provider failure";
 
-function scriptedStream(events) {
+function scriptedConsent(statusAfterGrant = { inventoryVersion: 2, granted: true }) {
+  let granted = false;
+  return {
+    consentStatus: async () => granted ? statusAfterGrant : { inventoryVersion: 2, granted: false },
+    async giveConsent({ inventoryVersion }) {
+      granted = true;
+      return { inventoryVersion, granted };
+    },
+  };
+}
+
+function scriptedStream(events, statusAfterGrant) {
   return coreApiContract(() => ({
     api: {
-      consentStatus: async () => ({ inventoryVersion: 2, granted: false }),
-      giveConsent: async () => ({ inventoryVersion: 2, granted: true }),
+      ...scriptedConsent(statusAfterGrant),
       async *nextHint() {
         yield* events;
       },
@@ -26,6 +36,18 @@ function scriptedStream(events) {
 
 test("the contract accepts a partial AI reply followed by a typed error", async () => {
   await scriptedStream([partial, failed])[failureCase]();
+});
+
+test("the contract rejects missing or stale consent status after a successful grant", async () => {
+  for (const status of [
+    { inventoryVersion: 2, granted: false },
+    { inventoryVersion: 1, granted: true },
+  ]) {
+    await assert.rejects(
+      scriptedStream([partial, failed], status)[failureCase],
+      /consent status did not reflect the grant/,
+    );
+  }
 });
 
 test("the contract rejects lost provenance, missing terminal events, and late chunks", async () => {
@@ -44,8 +66,7 @@ test("the cancellation case verifies producer cleanup, not just a cancelled even
     let stopped = false;
     return {
       api: {
-        consentStatus: async () => ({ inventoryVersion: 2, granted: false }),
-        giveConsent: async () => ({ inventoryVersion: 2, granted: true }),
+        ...scriptedConsent(),
         async *nextHint(_request, signal) {
           yield partial;
           assert.ok(!signal.aborted, "the next read must be pending before the abort");
