@@ -1,0 +1,9 @@
+[package]
+name = "clew-desktop"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+clew-core = { path = "../../crates/core" }
