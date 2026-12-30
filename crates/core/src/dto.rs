@@ -4,10 +4,11 @@ use serde::{Deserialize, Serialize};
 
 /// A global exercise reference (`<pack-id>:<item-id>`, ADR-0013).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(transparent)]
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
 pub struct ExerciseId(pub String);
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
 pub struct PackSummary {
     pub id: String,
     pub title: String,
@@ -16,12 +17,14 @@ pub struct PackSummary {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
 pub struct ExerciseSummary {
     pub id: ExerciseId,
     pub title: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
 pub struct Exercise {
     pub id: ExerciseId,
     pub title: String,
@@ -31,6 +34,7 @@ pub struct Exercise {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub enum HintLevel {
     L1,
@@ -40,13 +44,48 @@ pub enum HintLevel {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub enum HintProvenance {
     Authored,
     Ai,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub enum HintMode {
+    Authored,
+    Ai,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct NextHintRequest {
+    pub exercise_id: ExerciseId,
+    pub mode: HintMode,
+    pub reply_language: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum HintEvent {
+    Chunk {
+        markdown: String,
+        level: HintLevel,
+        provenance: HintProvenance,
+    },
+    End,
+    Error {
+        error: ApiError,
+    },
+    Cancelled,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct RecordProgressRequest {
     pub exercise_id: ExerciseId,
@@ -54,6 +93,7 @@ pub struct RecordProgressRequest {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum ProgressEvent {
     Opened,
@@ -65,22 +105,23 @@ pub enum ProgressEvent {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct ConsentStatus {
     pub inventory_version: u32,
-    /// True only when the learner has consented to this inventory version.
     pub granted: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct GiveConsentRequest {
-    /// The version shown to the learner. Older versions cannot be granted.
     pub inventory_version: u32,
 }
 
 /// Stable codes for adapters and localized UI errors. Not provider diagnostics.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub enum ApiErrorCode {
     NotFound,
@@ -98,6 +139,7 @@ pub enum ApiErrorCode {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "typegen", derive(ts_rs::TS))]
 pub struct ApiError {
     pub code: ApiErrorCode,
 }

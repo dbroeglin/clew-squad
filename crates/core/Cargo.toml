@@ -5,11 +5,20 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[features]
+typegen = ["dep:ts-rs"]
+
+[[example]]
+name = "export_api_types"
+required-features = ["typegen"]
+
 [dependencies]
 clew-ai = { path = "../ai" }
 clew-content = { path = "../content" }
 clew-learner = { path = "../learner" }
+futures-core = "0.3"
 serde = { version = "1", features = ["derive"] }
+ts-rs = { version = "12", optional = true }
 
 [dev-dependencies]
 serde_json = "1"

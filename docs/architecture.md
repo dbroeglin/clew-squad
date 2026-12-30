@@ -82,7 +82,7 @@ docs/        # requirements, architecture, ADRs, privacy/ai-data-inventory.md
 
 Dependency rule: `ids` depends on no other workspace crate. `content` and `learner` depend on `ids` only: not on each other, nor on `features`, `ai` or `core` ([ADR-0006](adr/0006-separate-features-content-learner-model.md)). `features` depends on `ids`, `content`, `learner`, `ai`. `core` depends on all. Shells depend only on `core`. The graph has no cycles.
 
-The DTOs in `core` are the API contract. TypeScript types are generated from them (for example with `ts-rs` or `specta`) so both adapters stay in sync. Streaming (AI tokens) uses Tauri events on desktop and SSE on web.
+The DTOs in `core` are the API contract. TypeScript types are generated from them with `ts-rs` so both adapters stay in sync. Hint streaming uses Tauri events on desktop and SSE on web.
 
 ## 4. Stable IDs
 
@@ -161,8 +161,21 @@ The body is Markdown with `$…$` / `$$…$$` math. The format will be specified
 ## 8. Contract tests and local server hardening
 
 - `CoreApi` is the M1 boundary for listing packs, reading exercises, requesting hints, recording progress and managing consent. Packs list the exercise IDs needed to open their Markdown. Progress writes refer to those same stable IDs (ADR-0013); the learner store owns timestamps and persistence. Consent status reports the current inventory version, and a grant must name the version shown to the learner (ADR-0014).
-- A shared TypeScript contract test suite, written against `CoreApi`, is used by the mock (#30), Tauri (#31) and HTTP (#15) adapters ([ADR-0002](adr/0002-rust-core-tauri-axum.md)). Each adapter provides an isolated fixture; assertions are shared.
+- A shared [TypeScript contract suite](../ui/tests/core-api-contract.ts), written against `CoreApi`, is used by the mock (#30), Tauri (#31) and HTTP (#15) adapters ([ADR-0002](adr/0002-rust-core-tauri-axum.md)).
 - `apps/server` binds to loopback only (network access is deferred until multi-user web mode), checks `Host`/`Origin`, requires a per-launch session token, and refuses to start unless the Copilot client is in `ClientMode::Empty` ([ADR-0015](adr/0015-web-mode-self-hosted-single-user.md)).
+
+### Hint stream contract
+
+`nextHint(request, signal?)` takes explicit `authored` or `ai` intent. Authored requests never switch to AI; an exhausted ladder returns `noAuthoredHint`. AI requests before the authored ladder is exhausted return `invalidRequest`; AI requests without current consent return `consentRequired`. A `null` reply language uses the pack language; authored Markdown is always verbatim. M1 can exercise both modes with authored content and FakeProvider; this API does not send an AI payload.
+
+- A stream yields non-empty Markdown deltas in order. All `chunk` events of one hint carry the same `level` and `provenance`. Concatenate deltas as-is, with no separator.
+- Exactly one terminal event follows, then iteration finishes: `end` (success, at least one chunk), `error` (typed `ApiError`, including preflight failures that yield no chunks), or `cancelled`. No event follows a terminal event. Unary operations reject with the same `ApiError` shape.
+- Keep any partial Markdown on error or cancellation; neither is a successful completion. A disconnect or EOF without a terminal event becomes `error` with `transportFailed`, not `end`.
+- The optional `AbortSignal` cancels the underlying request. A pre-aborted signal yields only `cancelled` and does not start a request. Aborting before a terminal event stops further chunks and yields `cancelled`; abort after a terminal event is a no-op. Closing the iterator early also stops the producer without requiring another event. In Rust, the shell stops a request by dropping its stream.
+
+### Registering the adapter suite
+
+Each adapter calls `coreApiContract(createFixture)` and registers each returned named async function with its test runner and a per-case timeout. The suite does not assume Node, a browser or a Tauri runtime. Each fixture starts with a fresh pack and no consent or progress, seeds `contractData`, and cleans up its own resources. Give the fixture exercises titles; seed the two authored hints at L1 and L2, and the scripted AI hint at L1. The `normal` fixture emits the scripted AI chunks in order. In `providerError`, its producer fails with `networkUnavailable` after the first chunk; in `disconnected`, its transport ends after that chunk without a terminal frame. In `stalled`, its producer yields the first chunk then waits for cancellation, which the fixture observes through `waitForHintCancellation`. Only scripted providers belong in these tests.
 
 ## 9. Layout extensibility
 

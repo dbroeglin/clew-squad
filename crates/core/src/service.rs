@@ -1,8 +1,10 @@
 use std::future::Future;
 
+use futures_core::Stream;
+
 use crate::dto::{
-    ApiError, ConsentStatus, Exercise, ExerciseId, GiveConsentRequest, PackSummary,
-    RecordProgressRequest,
+    ApiError, ConsentStatus, Exercise, ExerciseId, GiveConsentRequest, HintEvent, NextHintRequest,
+    PackSummary, RecordProgressRequest,
 };
 
 /// The application operations used by both shells. Implementations own content,
@@ -14,6 +16,10 @@ pub trait CoreService: Send + Sync {
         &self,
         id: ExerciseId,
     ) -> impl Future<Output = Result<Exercise, ApiError>> + Send;
+
+    /// Yields ordered chunks, then one terminal event. Preflight failures are
+    /// error events too. Dropping the stream must stop the underlying work.
+    fn next_hint(&self, request: NextHintRequest) -> impl Stream<Item = HintEvent> + Send;
 
     fn record_progress(
         &self,

@@ -16,8 +16,8 @@ The app is desktop first but must also run as a web app, using Rust and TypeScri
 - Desktop: `apps/desktop`, a Tauri shell that maps Tauri commands/events to the core API.
 - Web: `apps/server`, a thin axum server that maps HTTP routes/SSE to the same core API and serves the built UI.
 - UI: a single TypeScript `CoreApi` interface with a Tauri adapter (`invoke`/events) and an HTTP adapter (`fetch`/SSE). UI code never imports Tauri APIs outside the adapter.
-- TypeScript DTO types are generated from Rust (tool chosen at scaffolding, e.g. `ts-rs` or `specta`).
-- A **shared contract test suite** (TypeScript, written once against `CoreApi`) runs against both the Tauri adapter and the HTTP adapter, so the shells cannot drift.
+- **TypeScript DTO generation (#3):** `ts-rs` derives the types from the serde DTOs in `clew-core`. A Cargo example writes a checked-in, transport-neutral module and can check it without rewriting. The `typegen` feature keeps the tool out of normal application builds. Specta's generated Tauri wrappers would not carry over to HTTP/SSE; its v2 prerelease and separate exporters add maintenance for a benefit confined to one shell.
+- A **shared contract test suite** (TypeScript, written once against `CoreApi`) runs against the mock, Tauri and HTTP adapters, so the shells cannot drift. See the [stream and fixture contract](../architecture.md#8-contract-tests-and-local-server-hardening).
 
 ## Consequences
 
