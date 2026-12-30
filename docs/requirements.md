@@ -69,7 +69,7 @@ These rules bind every feature that shows hints or calls AI (tutor, free questio
 
 | ID | Requirement | Tracked in |
 |---|---|---|
-| NFR-LOCAL-01 | **Local-first.** Content, learner data and enrichments are stored on the learner's machine and work offline. Network is needed only for AI inference, sign-in/entitlement checks, and fetching or updating packs from GitHub. | #20 (demo steps 8, 10) |
+| NFR-LOCAL-01 | **Local-first.** Content, learner data and enrichments are stored on the learner's machine and work offline. Network is needed only for AI inference, sign-in/entitlement checks, and fetching or updating packs from GitHub. | #14 (progress storage), #20 (demo steps 8, 10) |
 | NFR-LOCAL-02 | Running locally needs no extra services (no database server, no container) and no Copilot CLI install; AI uses in-app sign-in (FR-TUTOR-08, [ADR-0004](adr/0004-copilot-sdk-ai-provider.md)). | #9, #40 |
 | NFR-SIMPLE-01 | **Minimal moving parts.** Add a component (database, graph store, service) only when a requirement needs it; record the trigger in an ADR. | #2 |
 | NFR-PORT-01 | **Desktop first** (macOS, Windows, Linux) via Tauri. | #6, #17 |
