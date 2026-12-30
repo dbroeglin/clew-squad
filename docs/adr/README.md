@@ -11,7 +11,7 @@ We record significant technical decisions as lightweight, MADR-style ADRs. Kaveh
   - **Accepted** — confirmed; implement against it.
   - **Superseded by ADR-NNNN** — replaced; keep the file, add the link.
 - Do not rewrite an Accepted ADR's decision. Supersede it with a new ADR. Fixing typos and adding links is fine.
-- Reference requirement IDs from [`../requirements.md`](../requirements.md) and related issues.
+- Reference requirement IDs (cross-cutting IDs in [`../requirements.md`](../requirements.md), `FR-*` in their epic issue) and related issues. When an ADR changes, update the requirements it affects ([requirements workflow](../engineering/requirements-workflow.md)).
 - Open a GitHub issue labelled `adr` for decisions that need discussion; link the issue from the ADR.
 
 ## Index

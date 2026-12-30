@@ -1,6 +1,6 @@
 # Architecture overview
 
-Status: draft v2 (2026-12-30, revised after owner decisions and review). Owner: Kaveh. Requirements: [`requirements.md`](requirements.md). Decisions: [`adr/`](adr/README.md).
+Status: draft v2 (2026-12-30, revised after owner decisions and review). Owner: Kaveh. Requirements: [`requirements.md`](requirements.md) (cross-cutting) and epic issues (`FR-*`). Decisions: [`adr/`](adr/README.md).
 
 ## 1. Principles
 
