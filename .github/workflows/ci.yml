@@ -71,11 +71,14 @@ jobs:
 
       # Uses the pnpm version pinned in ui/package.json (packageManager).
       # The corepack bundled with Node 22.12 cannot verify current npm
-      # registry signatures, so upgrade it first.
+      # registry signatures, so upgrade it and run the upgraded copy by path
+      # (on Windows the bundled copy comes first on PATH).
       - name: Enable pnpm
+        shell: bash
         run: |
           npm install --global corepack@latest
-          corepack enable
+          node "$(npm root --global)/corepack/dist/corepack.js" enable
+          pnpm --version
 
       - name: Install
         run: pnpm install --frozen-lockfile
