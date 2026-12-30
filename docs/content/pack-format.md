@@ -25,7 +25,7 @@ Status: v0 (2026-12-30). Owner: Lisa (content), Kaveh (format review). Decision:
 ```
 
 - Only direct children are read. Each directory directly under `chapters/` is one chapter, and each `.md` file directly in a chapter directory is an item. A subdirectory inside a chapter directory is an error in v0. Other (non-`.md`) files in a chapter directory are ignored in v0.
-- The pack directory may contain only `pack.yaml`, `skills/` and `chapters/`, and `chapters/` only chapter directories. Any other entry (for example a `README.md` at the pack root or a file directly under `chapters/`) is an error, reported with its path.
+- The pack directory may contain only `pack.yaml`, `skills/` and `chapters/`, and `chapters/` only chapter directories. Any other entry (for example a `README.md` at the pack root or a file directly under `chapters/`) is an error, reported with its path. Hidden entries count too: a macOS `.DS_Store` or a `.git` folder fails the load, so keep the pack in a subfolder of its repository and remove `.DS_Store` files.
 - `skills/` and `chapters/` are optional: a pack without `chapters/` loads with no chapters.
 - Every chapter directory must contain `index.md`. In a chapter directory, `index.md` is the chapter, a file ending in `.solution.md` is a solution file, and any other `.md` file is an exercise.
 - Chapters are ordered by directory name and exercises by file name, comparing the UTF-8 names byte by byte (case-sensitive). Use a numeric prefix (`01-`, `02-`) to set the order.
@@ -228,4 +228,4 @@ v0 is expected to change as real use cases are implemented. Known points:
 3. **Math escapes.** The `\,` and `\{` pitfall in § 9 is author guidance only; the validator could warn about it.
 4. **Cross-pack references and `aliases`** (ADR-0013) are not in v0.
 5. **Images and assets** arrive with FR-CONTENT-09 (M2).
-6. **Strict unclaimed content.** The rule that content outside a known place is an error (§ 2, § 6, § 7) is a provisional v0 default chosen by Lisa, pending confirmation by Dominique, who may relax it (for example to a warning).
+6. **Strict unclaimed content.** Decided: content outside a known place is an error, not a warning (§ 2, § 6, § 7). Lisa proposed it as the v0 default and Dominique confirmed it.

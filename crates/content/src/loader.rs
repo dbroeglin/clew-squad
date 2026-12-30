@@ -1402,6 +1402,7 @@ mod tests {
     #[test]
     fn unknown_entries_at_the_root_and_in_chapters_are_errors() {
         let dir = valid_pack();
+        write(dir.path(), ".DS_Store", "x");
         write(dir.path(), "README.md", "x");
         write(dir.path(), "notes/a.txt", "x");
         write(dir.path(), "chapters/stray.md", "x");
@@ -1414,6 +1415,7 @@ mod tests {
         assert_eq!(
             paths,
             [
+                Path::new(".DS_Store"),
                 Path::new("README.md"),
                 Path::new("notes"),
                 Path::new("chapters/stray.md")
