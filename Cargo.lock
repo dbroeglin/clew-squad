@@ -419,6 +419,7 @@ dependencies = [
  "clew-content",
  "clew-learner",
  "futures-core",
+ "futures-util",
  "serde",
  "serde_json",
  "ts-rs",

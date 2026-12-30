@@ -17,6 +17,7 @@ clew-ai = { path = "../ai" }
 clew-content = { path = "../content" }
 clew-learner = { path = "../learner" }
 futures-core = "0.3"
+futures-util = { version = "0.3", default-features = false }
 serde = { version = "1", features = ["derive"] }
 ts-rs = { version = "12", optional = true }
 
