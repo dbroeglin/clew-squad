@@ -147,6 +147,16 @@ pub fn load_pack(root: impl AsRef<Path>) -> Result<Pack, LoadError> {
         return Err(loader.into_error());
     }
 
+    for (name, path, is_dir) in loader.list(root) {
+        let message = match (name.as_str(), is_dir) {
+            // `manifest` reports a `pack.yaml` that is not a file.
+            ("pack.yaml", _) | ("skills", true) | ("chapters", true) => continue,
+            ("skills" | "chapters", false) => "must be a directory",
+            _ => "unexpected entry in the pack directory",
+        };
+        loader.error(ErrorKind::Layout, Location::path(&path), message);
+    }
+
     let manifest = loader.manifest(&root.join("pack.yaml"));
     let skills_path = root.join("skills").join("skills.yaml");
     let (skills, skills_yaml) = loader.skills(&skills_path);
@@ -157,6 +167,12 @@ pub fn load_pack(root: impl AsRef<Path>) -> Result<Pack, LoadError> {
         for (_, path, is_dir) in loader.list(&chapters_dir) {
             if is_dir {
                 loader.chapter(&path, &mut chapters, &mut solutions);
+            } else {
+                loader.error(
+                    ErrorKind::Layout,
+                    Location::path(&path),
+                    "unexpected file in `chapters/`; items belong in a chapter directory",
+                );
             }
         }
     }
@@ -1381,6 +1397,50 @@ mod tests {
         assert!(errors[0].location.path.ends_with("chapters/01-one/extra"));
         assert!(errors[1].location.path.ends_with("chapters/01-one"));
         assert!(errors[1].to_string().contains("index.md"));
+    }
+
+    #[test]
+    fn unknown_entries_at_the_root_and_in_chapters_are_errors() {
+        let dir = valid_pack();
+        write(dir.path(), "README.md", "x");
+        write(dir.path(), "notes/a.txt", "x");
+        write(dir.path(), "chapters/stray.md", "x");
+        write(dir.path(), "chapters/01-one/image.png", "x");
+        let paths: Vec<_> = errors(dir.path())
+            .iter()
+            .inspect(|e| assert!(e.kind == ErrorKind::Layout && e.location.line.is_none()))
+            .map(|e| e.location.path.strip_prefix(dir.path()).unwrap().to_owned())
+            .collect();
+        assert_eq!(
+            paths,
+            [
+                Path::new("README.md"),
+                Path::new("notes"),
+                Path::new("chapters/stray.md")
+            ]
+        );
+    }
+
+    #[test]
+    fn a_pack_without_chapters_loads_empty() {
+        let dir = valid_pack();
+        fs::remove_dir_all(dir.path().join("chapters")).unwrap();
+        assert!(load_pack(dir.path()).unwrap().chapters.is_empty());
+    }
+
+    #[test]
+    fn raw_html_is_an_error_with_its_line() {
+        let dir = valid_pack();
+        write(
+            dir.path(),
+            "chapters/01-one/index.md",
+            "---\nid: ch-one\n---\n# One\n\nIntro <br> here.\n",
+        );
+        let error = only_error(dir.path());
+        assert_eq!(
+            (error.kind, error.location.line),
+            (ErrorKind::Structure, Some(6))
+        );
     }
 
     #[test]

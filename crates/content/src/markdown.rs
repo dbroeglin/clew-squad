@@ -34,6 +34,9 @@ pub(crate) struct Scan {
     pub annotation_errors: Vec<(usize, String)>,
 }
 
+const RAW_HTML: &str =
+    "raw HTML is not allowed (only HTML comments); write `<` in prose as `&lt;` or inside math";
+
 pub(crate) fn line_of(body: &str, first_line: usize, offset: usize) -> usize {
     first_line + body[..offset].matches('\n').count()
 }
@@ -75,6 +78,19 @@ pub(crate) fn scan(body: &str, first_line: usize) -> Scan {
             Event::Start(Tag::Heading { level, .. }) if depth == 0 => {
                 current = Some((level as u8, range, None));
                 depth += 1;
+            }
+            Event::Start(Tag::HtmlBlock) => {
+                if !body[range.clone()].trim_start().starts_with("<!--") {
+                    result
+                        .structure_errors
+                        .push((line_of(body, first_line, range.start), RAW_HTML.into()));
+                }
+                depth += 1;
+            }
+            Event::InlineHtml(ref html) if !html.starts_with("<!--") => {
+                result
+                    .structure_errors
+                    .push((line_of(body, first_line, range.start), RAW_HTML.into()));
             }
             Event::Start(_) => depth += 1,
             Event::End(_) => depth -= 1,
@@ -264,6 +280,13 @@ mod tests {
         assert_eq!(setext_lines, [1, 6]);
         assert_eq!(scan.annotation_errors[0].0, 4);
         assert_eq!(scan.headings[0].annotation, Annotation::Invalid);
+    }
+
+    #[test]
+    fn reports_raw_html_but_not_comments() {
+        let body = "# T <!-- note -->\n\nText <b>bold</b> and a < b.\n\n<div>\nblock\n</div>\n\n<!-- a\nblock note -->\n\nInline <!-- a\nnote --> end, <https://example.org>, $a<b$, `<i>`.\n\n```\n<p>code</p>\n```\n";
+        let lines: Vec<_> = scan(body, 1).structure_errors.iter().map(|e| e.0).collect();
+        assert_eq!(lines, [3, 3, 5]);
     }
 
     #[test]

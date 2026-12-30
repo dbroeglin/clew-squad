@@ -24,7 +24,9 @@ Status: v0 (2026-12-30). Owner: Lisa (content), Kaveh (format review). Decision:
       iterations.solution.md    # hints and solution of that exercise (§ 7)
 ```
 
-- Only direct children are read. Each directory directly under `chapters/` is one chapter, and each `.md` file directly in a chapter directory is an item. A subdirectory inside a chapter directory is an error in v0. Other (non-`.md`) files are ignored in v0.
+- Only direct children are read. Each directory directly under `chapters/` is one chapter, and each `.md` file directly in a chapter directory is an item. A subdirectory inside a chapter directory is an error in v0. Other (non-`.md`) files in a chapter directory are ignored in v0.
+- The pack directory may contain only `pack.yaml`, `skills/` and `chapters/`, and `chapters/` only chapter directories. Any other entry (for example a `README.md` at the pack root or a file directly under `chapters/`) is an error, reported with its path.
+- `skills/` and `chapters/` are optional: a pack without `chapters/` loads with no chapters.
 - Every chapter directory must contain `index.md`. In a chapter directory, `index.md` is the chapter, a file ending in `.solution.md` is a solution file, and any other `.md` file is an exercise.
 - Chapters are ordered by directory name and exercises by file name, comparing the UTF-8 names byte by byte (case-sensitive). Use a numeric prefix (`01-`, `02-`) to set the order.
 - File and directory names give only the type and order. An item's identity is always its `id` (ADR-0013): renaming or moving a file keeps its ID.
@@ -36,7 +38,7 @@ Status: v0 (2026-12-30). Owner: Lisa (content), Kaveh (format review). Decision:
 
 These rules apply to every `.md` item and are the same for the parser (#5) and the validator (#34).
 
-- **Errors.** Breaking a structural rule in § 2–8 (layout, front matter, headings, annotations, IDs) is an error, reported with the file and line. A pack with errors does not load.
+- **Errors.** Breaking a structural rule in § 2–8 (layout, front matter, headings, annotations, IDs) is an error, reported with the file and line (a layout error has no line and is reported with its path). A pack with errors does not load.
 - **Structural headings.** Only ATX headings (`#` to `######`) at the document root give structure. Headings inside blockquotes, lists or other containers are ordinary content. A setext heading (text underlined with `===` or `---`) at the document root is an error.
 - **Title.** The body has exactly one level-1 heading, and it is the first heading. Before it, only blank lines and author notes (§ 8) may appear.
 - **No unclaimed content.** All content after the title belongs to the part of the item described in § 5–7. Content that no rule claims is an error, never silently dropped.
@@ -209,7 +211,7 @@ An annotation candidate is checked as follows; any failure is an error (§ 2):
 | `section` | solution-file level-2 heading, where it is required | `hints` or `solution` |
 | `part` | level-3 heading under `section=solution` (optional) | a part ID of the exercise |
 
-Raw HTML other than comments is not supported in v0.
+Raw HTML other than comments is an error in v0, reported with the file and line. This covers HTML blocks and inline HTML such as `<br>` or `<b>`. Prose that happens to form a tag also counts, for example `<x>` in `a <x> b`. Write such a `<` as math (`$a<b$`) or as `&lt;`. Autolinks (`<https://…>`) and `<` in code or math are not HTML.
 
 ## 9. Markdown and math
 
