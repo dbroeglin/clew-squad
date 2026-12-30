@@ -41,8 +41,8 @@ Each `FR-*` ID is defined in exactly one epic issue, in its **Requirements** sec
 | Student enrichment overlay | FR-OVERLAY-01 … 05 | #22 |
 | Learner model | FR-LEARNER-01 … 06 | #23 |
 | Revision planning | FR-PLAN-01 … 05 | #23 |
-| Tutoring, hints and solutions | FR-TUTOR-01 … 07, 09 … 14 | #24 |
-| In-app sign-in and BYOK | FR-TUTOR-08 | #40 |
+| Tutoring, hints and solutions | FR-TUTOR-01 … 06, 09 … 14 (FR-TUTOR-07 *Withdrawn* 2026-12-30, replaced by FR-TUTOR-08) | #24 |
+| In-app GitHub sign-in (pilot) and BYOK (later) | FR-TUTOR-08 | #9 (sign-in), #40 |
 | Capture | FR-CAPTURE-01 … 05 | #29 |
 | Gamification, pilot subset | FR-GAME-01, 03, 07 | #25 |
 | Gamification, after pilot | FR-GAME-02, 04, 05, 06 | #39 |
@@ -70,7 +70,7 @@ These rules bind every feature that shows hints or calls AI (tutor, free questio
 | ID | Requirement | Tracked in |
 |---|---|---|
 | NFR-LOCAL-01 | **Local-first.** Content, learner data and enrichments are stored on the learner's machine and work offline. Network is needed only for AI inference, sign-in/entitlement checks, and fetching or updating packs from GitHub. | #20 (demo steps 8, 10) |
-| NFR-LOCAL-02 | Running locally needs no extra services (no database server, no container) and no Copilot CLI install; AI uses in-app sign-in (FR-TUTOR-08, [ADR-0004](adr/0004-copilot-sdk-ai-provider.md)). | #40 |
+| NFR-LOCAL-02 | Running locally needs no extra services (no database server, no container) and no Copilot CLI install; AI uses in-app sign-in (FR-TUTOR-08, [ADR-0004](adr/0004-copilot-sdk-ai-provider.md)). | #9, #40 |
 | NFR-SIMPLE-01 | **Minimal moving parts.** Add a component (database, graph store, service) only when a requirement needs it; record the trigger in an ADR. | #2 |
 | NFR-PORT-01 | **Desktop first** (macOS, Windows, Linux) via Tauri. | #6, #17 |
 | NFR-PORT-02 | The same UI runs as a **web app** served by a Rust HTTP server, using the same core logic. | #3, #15, #28 |
@@ -80,7 +80,7 @@ These rules bind every feature that shows hints or calls AI (tutor, free questio
 | NFR-PRIV-01 | Cloud AI is used only after **explicit, informed consent** that states what is sent, to whom, retention and deletion ([ADR-0014](adr/0014-cloud-ai-consent-gate.md)). Pilot students are adults; consent is the learner's own (GDPR), no guardian step. | #13, #32 |
 | NFR-PRIV-02 | **No continuous upload** by default. Each AI request sends only the fields listed for that feature in the [AI data inventory](privacy/ai-data-inventory.md); never the whole learner model. | #10, #13 |
 | NFR-PRIV-03 | Before real student work is uploaded in the pilot, an on-demand privacy and security review covers data sent, access, retention and deletion. | #37 |
-| NFR-PRIV-04 | The app never writes credentials to its own files or logs. App-managed secrets (the in-app sign-in token, later BYOK keys) go only to the OS keychain and are passed to the Copilot runtime explicitly. Whether the runtime writes credential files under its app-owned `base_directory` is UNVERIFIED (#1) and must be settled before consent/onboarding text states it. | #1, #40 |
+| NFR-PRIV-04 | The app never writes credentials to its own files or logs. App-managed secrets (the in-app sign-in token, later BYOK keys) go only to the OS keychain and are passed to the Copilot runtime explicitly. Whether the runtime writes credential files under its app-owned `base_directory` is UNVERIFIED (#1) and must be settled before consent/onboarding text states it. | #1, #9, #40 |
 | NFR-PRIV-05 | No product telemetry without opt-in. SDK client telemetry is disabled. Pilot usage metrics are local and exported only by explicit learner action. | #10, #38 |
 | NFR-PRIV-06 | The [AI data inventory](privacy/ai-data-inventory.md) is versioned and is the single source for the consent text. Any change to it bumps the consent version and re-prompts the learner. Payload tests assert each AI request matches it. | #13, #32 |
 | NFR-SEC-01 | The local web server listens on loopback only, checks `Host` and `Origin`, requires a per-launch session token, and runs the Copilot client in `ClientMode::Empty` with only our tools ([ADR-0015](adr/0015-web-mode-self-hosted-single-user.md)). | #15 |
@@ -122,7 +122,7 @@ Pilot students are adults on personal devices with a GitHub Copilot subscription
 - Full in-app authoring editor (Later, #41; v1 uses external editor + preview).
 - XP/levels, badges, quests (after pilot, #39); leaderboards and social features (after sync and RAI review).
 - Learner-data sync (Later, via private GitHub repository; FR-LEARNER-05).
-- In-app OAuth sign-in and BYOK (remote and local models) — Later, #40.
+- BYOK (remote and local models) — Later, #40. In-app sign-in moved to the pilot (#9, FR-TUTOR-08).
 - Relate graph database until a feature needs graph queries ([ADR-0009](adr/0009-defer-relate-graph-db.md)).
 - Hosted multi-tenant web service, and network (non-loopback) access to the web server with HTTPS, secure cookies and a configured host; both wait for multi-user web mode ([ADR-0015](adr/0015-web-mode-self-hosted-single-user.md)).
 - Shared computers / several learners per OS account.
@@ -142,7 +142,7 @@ Pilot students are adults on personal devices with a GitHub Copilot subscription
 Resolved:
 
 - **Pack licence** (2026-12-30, Dominique): the author chooses; no default for now. The optional `license` field stays (FR-CONTENT-10).
-- **Copilot sign-in** (2026-12-30, Dominique, #1): `ClientMode::Empty` cannot reuse the Copilot CLI keychain login. M1 ships authored hints only with `FakeProvider`; the pilot target is in-app GitHub device sign-in with the token in the OS keychain ([ADR-0004](adr/0004-copilot-sdk-ai-provider.md)).
+- **Copilot sign-in** (2026-12-30, Dominique, #1): `ClientMode::Empty` cannot reuse the Copilot CLI keychain login. M1 ships authored hints only with `FakeProvider`; the pilot target is in-app GitHub device sign-in with the token in the OS keychain (#9, [ADR-0004](adr/0004-copilot-sdk-ai-provider.md)). FR-TUTOR-07 (Copilot CLI login reuse) is Withdrawn, replaced by FR-TUTOR-08.
 - **`ClientMode::Empty` tool lockdown** (#1): with an `available_tools` allowlist only the app's tools are exposed, skills, memory, custom agents and hook sources can be disabled; verified on macOS on both transports ([ADR-0004](adr/0004-copilot-sdk-ai-provider.md)).
 - **SDK version and upgrade tracking** (#1): the spike pins `2.0.17-preview.18`; check upstream release notes for breaking changes on each upgrade ([ADR-0004](adr/0004-copilot-sdk-ai-provider.md)).
 

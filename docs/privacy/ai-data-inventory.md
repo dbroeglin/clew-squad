@@ -1,6 +1,6 @@
 # AI data inventory
 
-- Inventory version: **2** (consent version 2)
+- Inventory version: **3** (consent version 3)
 - Date: 2026-12-30
 - Owner: Kaveh (pilot readiness). Reviewers: Rai, Sucrose.
 - Requirements: NFR-PRIV-01, NFR-PRIV-02, NFR-PRIV-06 · Decision: [ADR-0014](../adr/0014-cloud-ai-consent-gate.md)
@@ -13,7 +13,7 @@ All requests go through the GitHub Copilot runtime under the learner's own GitHu
 
 ## Fields per feature
 
-| Field | Description | AI hint (M1) | Free question (M2) | Working feedback (M2) | Capture read (Pilot) |
+| Field | Description | AI hint (Pilot) | Free question (M2) | Working feedback (M2) | Capture read (Pilot) |
 |---|---|---|---|---|---|
 | `exercise` | Exercise statement (Markdown) and its stable ID | ✅ | ✅ | ✅ | ✅ |
 | `pack_language` | Content language of the pack | ✅ | ✅ | ✅ | ✅ |
@@ -29,7 +29,7 @@ All requests go through the GitHub Copilot runtime under the learner's own GitHu
 
 Never sent: learner model (progress, mastery, plan, events), other exercises, enrichments of other items, profile, consent records, file paths, OS user name.
 
-Identity: the GitHub account is known to GitHub through the learner's Copilot login; the app adds no other identifier.
+Identity: the GitHub account is known to GitHub through the learner's in-app GitHub sign-in (FR-TUTOR-08); the app adds no other identifier. The sign-in token is kept in the OS keychain and passed to the Copilot runtime (NFR-PRIV-04).
 
 ## Changelog
 
@@ -37,3 +37,4 @@ Identity: the GitHub account is known to GitHub through the learner's Copilot lo
 |---|---|
 | 1 | Initial inventory. |
 | 2 | Added `reply_language` (all features) and `capture_correction` (Capture read); retention and deletion terms required before the first consent-gated request. |
+| 3 | AI hint moved from M1 to Pilot (M1 has no live AI, #1); identity now comes from in-app GitHub sign-in instead of the Copilot CLI login. Fields unchanged. |

@@ -156,7 +156,7 @@ The body is Markdown with `$…$` / `$$…$$` math. The format will be specified
   - Linux builds need OpenSSL 3; no static musl.
 - Hint flow ([ADR-0017](adr/0017-hint-and-solution-policy.md)): authored hints verbatim first (no AI call, offline), then labelled AI hints on request, capped at L4; only authored solutions are revealed.
 - Every AI call passes the consent check and is built from the fields listed in the versioned [AI data inventory](privacy/ai-data-inventory.md); payload tests enforce it ([ADR-0014](adr/0014-cloud-ai-consent-gate.md)).
-- Spike #1 packaging exit criteria remain **UNVERIFIED**: signed and notarised macOS desktop build (deferred pending Apple Developer ID), and Windows and Linux builds that run a hint. GitHub documents Auto-only selection for Copilot Free and Student; actual SDK access, model catalogues and limits are **UNVERIFIED**. Inference with an in-app sign-in token is **UNVERIFIED** until that sign-in exists. In-app sign-in and BYOK are tracked in epic #40.
+- Spike #1 packaging exit criteria remain **UNVERIFIED**: signed and notarised macOS desktop build (deferred pending Apple Developer ID), and Windows and Linux builds that run a hint. GitHub documents Auto-only selection for Copilot Free and Student; actual SDK access, model catalogues and limits are **UNVERIFIED**. Inference with an in-app sign-in token is **UNVERIFIED** until that sign-in exists. In-app sign-in is #9 and BYOK is tracked in epic #40.
 
 ## 8. Contract tests and local server hardening
 

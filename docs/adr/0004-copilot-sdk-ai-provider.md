@@ -3,7 +3,7 @@
 - Status: Accepted (sign-in revised after spike #1; packaging items still unverified)
 - Date: 2026-12-30 (revised 2026-12-30 after owner decisions, fact check and spike #1 sign-in decision)
 - Deciders: Dominique Broeglin, Kaveh, Sucrose
-- Requirements: FR-TUTOR-06..08, NFR-LOCAL-02, NFR-PRIV-04..05, NFR-SEC-01
+- Requirements: FR-TUTOR-06, FR-TUTOR-08 (FR-TUTOR-07 Withdrawn, replaced by FR-TUTOR-08), NFR-LOCAL-02, NFR-PRIV-04..05, NFR-SEC-01
 - Issues: spike #1, #9, #10, epic #24, BYOK epic #40
 
 ## Context
@@ -29,7 +29,7 @@ Verified from the [SDK README](https://github.com/microsoft/copilot-sdk), [Rust 
 - **Pin an exact `copilot-sdk` version** (`=2.0.x`), upgrade deliberately, and track breaking changes in the changelog of each upgrade PR.
 - **Sign-in (revised 2026-12-30, Dominique, after spike #1):**
   - **M1:** no live AI. Tests and the walking skeleton use `FakeProvider`; learners see authored hints only.
-  - **Pilot target:** in-app GitHub device-flow sign-in (FR-TUTOR-08, epic #40). Clew stores the token in the OS keychain and passes it explicitly to the SDK; `ClientMode::Empty` stays. Dominique registers the GitHub OAuth app or GitHub App when this is built. Whether Copilot Free and Student accounts can run SDK inference with such a token is **UNVERIFIED** until a live test.
+  - **Pilot target:** in-app GitHub device-flow sign-in (FR-TUTOR-08, #9, epic #40). Clew stores the token in the OS keychain and passes it explicitly to the SDK; `ClientMode::Empty` stays. Dominique registers the GitHub OAuth app or GitHub App when this is built. Whether Copilot Free and Student accounts can run SDK inference with such a token is **UNVERIFIED** until a live test.
   - Rejected: reusing the Copilot CLI login (incompatible with Empty mode), `ClientMode::CodingAgent` (host-access tools), opt-in plaintext credential files, and reusing a `gh` login (over-broad token).
 - **Lock the agent down:** use `ClientMode::Empty`; set `available_tools` to an allowlist of our own tools only; disable skills, memory and custom agents; disable user, plugin and repository hooks (`enable_host_hooks = false`, `enable_repository_hooks = false`); give the runtime an app-owned `base_directory` and each session an empty, app-owned working directory; disable client telemetry. Tests assert that no built-in tool is exposed to a tutor session, that the session request disables host and repository hooks, and that a user hook does not run.
 - **Transport is configurable:** in-process by default; `SpawnedStdio` as a fallback selectable by configuration (for crash isolation or if macOS signing blocks in-process loading).
