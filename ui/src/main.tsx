@@ -14,3 +14,5 @@ createRoot(root).render(
     <LanguageSelect />
   </I18nProvider>,
 );
+
+const lintDemo = 1;
