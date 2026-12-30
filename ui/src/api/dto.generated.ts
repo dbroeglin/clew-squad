@@ -2,7 +2,7 @@
 
 export type ExerciseId = string;
 
-export type PackSummary = { id: string, title: string, language: string, locale: string, exercises: Array<ExerciseSummary>, };
+export type PackSummary = { id: string, title: string, language: string, exercises: Array<ExerciseSummary>, };
 
 export type ExerciseSummary = { id: ExerciseId, title: string, };
 
