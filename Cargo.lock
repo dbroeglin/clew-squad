@@ -415,6 +415,7 @@ dependencies = [
 name = "clew-core"
 version = "0.1.0"
 dependencies = [
+ "async-stream",
  "clew-ai",
  "clew-content",
  "clew-learner",
@@ -422,6 +423,7 @@ dependencies = [
  "futures-util",
  "serde",
  "serde_json",
+ "tokio",
  "ts-rs",
 ]
 

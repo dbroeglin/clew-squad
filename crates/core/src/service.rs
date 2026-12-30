@@ -19,7 +19,7 @@ pub trait CoreService: Send + Sync {
 
     /// Yields ordered chunks, then one terminal event. Preflight failures are
     /// error events too. Dropping the stream must stop the underlying work.
-    /// Authored requests can use a session-scoped [`crate::authored_hints::AuthoredHintLadder`].
+    /// Implementations delegate to a session-scoped [`crate::hints::HintService`].
     fn next_hint(&self, request: NextHintRequest) -> impl Stream<Item = HintEvent> + Send;
 
     fn record_progress(

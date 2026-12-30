@@ -18,7 +18,7 @@ Review against the answer to **each part**, not only the final part of the exerc
 
 ## M1 and pilot
 
-M1 returns only the next authored hint, without translation or a provider call. If no hint remains (including when there was no ladder), the core returns `noAuthoredHint` so the shell can explain that no further authored hints are available. The response is not a hint and does not advance the ladder. No AI action or solution reveal is offered in M1. `FakeProvider` is only for simulated AI paths. Authored solution reveal is M2 ([#33](https://github.com/dbroeglin/clew-squad/issues/33)); live AI hints require pilot consent and in-app sign-in ([#9](https://github.com/dbroeglin/clew-squad/issues/9)).
+M1 returns only the next authored hint, without translation or a provider call. If no hint remains (including when there was no ladder), the core returns `noAuthoredHint` so the shell can explain that no further authored hints are available. The response is not a hint and does not advance the ladder. No AI action or solution reveal is offered in M1. `FakeProvider` is only for simulated AI paths: the core `HintService` is built with it in M1 (`HintService::offline`), never calls it for authored requests, and applies the [hint stream contract](../architecture.md#hint-stream-contract) to AI requests (an extra hint one level above the last shown hint, capped at L4). The consent check is supplied by the caller until #13. Authored solution reveal is M2 ([#33](https://github.com/dbroeglin/clew-squad/issues/33)); live AI hints require pilot consent and in-app sign-in ([#9](https://github.com/dbroeglin/clew-squad/issues/9)).
 
 ## Pilot system prompt (not wired in M1)
 
