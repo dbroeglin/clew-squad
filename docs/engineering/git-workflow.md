@@ -18,7 +18,8 @@ When GitHub is in use, open a PR against `main` and use a **merge commit** after
 ## Review and checks
 
 - **Local only:** A second reviewer reviews the branch diff and commit range. Record the reviewed tip, validation commands and results, and any gaps in the review handoff. Integrate with a local merge commit (`--no-ff`) after approval. Revalidate changes made during integration.
-- **After GitHub setup:** Keep the second review and record validation in the PR until CI is available. Once the Rust and TypeScript build, lint and test checks are stable, make them required. Validate desktop packaging and run a smoke test before a pilot release.
+- **After GitHub setup:** Keep the second review and record validation in the PR. Run `scripts/check.sh` before opening or updating a PR; CI runs the same script (see the [README](../../README.md#continuous-integration)). Validate desktop packaging and run a smoke test before a pilot release.
+- **Failing checks:** Do not merge a PR while any check is failing or pending. The repository's GitHub plan does not allow required status checks on a private repository, so this rule is not enforced; reviewers and agents apply it. Fix the failure, or record in the PR why a check is unrelated and get the reviewer's agreement first.
 
 These are team practices; this document does not configure or enforce GitHub settings.
 

@@ -44,12 +44,41 @@ pnpm --dir ui test
 The [adapter contract](docs/architecture.md#8-contract-tests-and-local-server-hardening)
 describes stream behavior and how each adapter registers the shared suite.
 
+## Validate before you push
+
+`scripts/check.sh` (or `scripts/check.ps1` on Windows) runs every check CI
+runs: `cargo fmt`, `cargo clippy -D warnings`, `cargo test`, the DTO `--check`
+above, and, in `ui/`, the i18n key check, `tsc`, `pnpm test` and the Vite
+build. It stops if `cargo` is not the rustup toolchain pinned in
+`rust-toolchain.toml` (for example, Homebrew's `rust` formula shadowing rustup;
+run `brew uninstall rust`).
+
+```sh
+scripts/check.sh          # everything (about 10 s warm, 35 s cold)
+scripts/check.sh --fast   # only Rust and/or UI, based on files changed since origin/main
+```
+
+To run the fast check before every push, opt in to the repository hooks once:
+
+```sh
+git config core.hooksPath .githooks
+```
+
 ## Continuous integration
 
-[CI](.github/workflows/ci.yml) runs on every pull request on macOS, Windows and
-Linux with Node.js 22.12. It runs `cargo fmt --all --check`,
-`cargo clippy --workspace --all-targets --all-features --locked -- -D warnings`,
-`cargo test`, the DTO `--check` above, and, in `ui/`, `pnpm check:i18n`,
-`pnpm exec tsc --noEmit`, `pnpm build` and `pnpm test`. Run
-`rustup component add rustfmt clippy` once to get the formatter and linter for
-the pinned toolchain.
+- [CI](.github/workflows/ci.yml) runs `scripts/check.sh` on Linux for every
+  pull request, and on macOS, Windows and Linux for pushes to `main`, nightly
+  and on demand. It uses Node.js 22.12, the minimum in `ui/package.json`.
+  Changes that touch only Markdown, `docs/` or `.squad/` skip it. Its
+  *Dependency audit* job runs `cargo deny check` ([`deny.toml`](deny.toml)) and
+  `pnpm audit --audit-level high`.
+- [PR requirements](.github/workflows/pr-requirements.yml) fails unless the PR
+  description cites a requirement ID or says *Engineering enabler*
+  ([requirements workflow](docs/engineering/requirements-workflow.md)).
+- [Docs](.github/workflows/docs.yml) checks repository-relative Markdown links
+  when Markdown changes.
+- Dependabot proposes grouped weekly updates for Cargo, `ui/` and GitHub
+  Actions.
+
+Checks are not enforced by branch protection; do not merge a PR with failing
+checks ([Git workflow](docs/engineering/git-workflow.md#review-and-checks)).

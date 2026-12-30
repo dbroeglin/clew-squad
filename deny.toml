@@ -1,0 +1,34 @@
+# cargo-deny configuration, checked in CI (.github/workflows/ci.yml).
+# Run locally with `cargo deny check` (install: `cargo install cargo-deny --locked`).
+
+[graph]
+all-features = true
+
+[advisories]
+# Vulnerable, unmaintained, unsound or yanked crates fail the check.
+yanked = "deny"
+
+[licenses]
+# The licenses of the current dependency tree. Adding a crate with a new
+# license needs a deliberate edit here.
+allow = [
+    "Apache-2.0",
+    "MIT",
+    "Unicode-3.0",
+    "Unlicense",
+]
+confidence-threshold = 0.9
+
+[licenses.private]
+# Workspace crates are unpublished and carry no license field.
+ignore = true
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+# Path dependencies between workspace crates have no version.
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
