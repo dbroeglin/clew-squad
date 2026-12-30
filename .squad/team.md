@@ -18,6 +18,7 @@
 | Lisa | Tutoring & Curriculum Engineer | `.squad/agents/lisa/charter.md` | ✅ Active |
 | Sucrose | AI & Evaluation Engineer | `.squad/agents/sucrose/charter.md` | ✅ Active |
 | Chevreuse | Engineering Enablement / SDLC Engineer | `.squad/agents/chevreuse/charter.md` | ✅ Active |
+| Nahida | Product & Requirements Analyst | `.squad/agents/nahida/charter.md` | ✅ Active |
 | Scribe | Decision Merger | `.squad/agents/scribe/charter.md` | 📋 Silent |
 | Ralph | Work Monitor | `.squad/agents/ralph/charter.md` | 🔄 Monitor |
 | Rai | RAI Reviewer | `.squad/agents/rai/charter.md` | 🛡️ RAI |

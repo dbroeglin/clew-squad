@@ -12,6 +12,7 @@ How to decide who handles what.
 | PT tutoring and curriculum | Lisa | French math, physics and engineering content, progressive hints, study and revision plans |
 | Handwriting interpretation and AI evaluation | Sucrose | Uncertainty and clarification, realistic PT pilot evaluation |
 | Engineering process and toolchain | Chevreuse | GitHub Issues and Projects, PR and review practices, builds, CI/CD, test strategy and quality gates, ADR process and engineering docs, evaluating user-referenced skills and methods |
+| Requirements quality and clarification | Nahida | Writing and challenging requirements, acceptance criteria, clarification questions for Dominique, requirement-to-issue traceability, readiness review of epics and issues |
 
 ## Issue Routing
 

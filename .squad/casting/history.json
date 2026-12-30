@@ -22,6 +22,19 @@
         "chevreuse"
       ],
       "universe": "Genshin Impact"
+    },
+    "addition-r4-2026-12-30T14:16:51+01:00": {
+      "created_at": "2026-12-30T14:16:51+01:00",
+      "agents": [
+        "kaveh",
+        "chiori",
+        "xilonen",
+        "lisa",
+        "sucrose",
+        "chevreuse",
+        "nahida"
+      ],
+      "universe": "Genshin Impact"
     }
   },
   "universe_usage_history": [
@@ -32,8 +45,12 @@
     {
       "universe": "Genshin Impact",
       "used_at": "2026-12-30T13:43:47.217+01:00"
+    },
+    {
+      "universe": "Genshin Impact",
+      "used_at": "2026-12-30T14:16:51+01:00"
     }
   ],
-  "transaction_id": "e6ae618f-f919-42b9-9daf-556858050c63",
-  "registry_revision": 3
+  "transaction_id": "61c58a44-f83b-4745-bc90-8b60030d566b",
+  "registry_revision": 4
 }
