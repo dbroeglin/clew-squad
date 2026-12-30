@@ -10,5 +10,6 @@
 .squad-workstream
 
 /target/
+/apps/desktop/gen/schemas/
 /ui/node_modules/
 /ui/dist/

@@ -9,6 +9,7 @@
   },
   "scripts": {
     "dev": "vite",
+    "tauri": "cd ../apps/desktop && tauri",
     "build": "node scripts/check-i18n.mjs && tsc --noEmit && vite build",
     "check:i18n": "node scripts/check-i18n.mjs",
     "test": "node --test --experimental-strip-types --disable-warning=ExperimentalWarning \"test/*.test.{mjs,ts}\" \"tests/*.test.{mjs,ts}\""
@@ -19,6 +20,7 @@
     "react-intl": "^13.0.1"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
