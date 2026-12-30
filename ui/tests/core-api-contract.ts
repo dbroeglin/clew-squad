@@ -26,6 +26,8 @@ export type HintScenario = "normal" | "providerError" | "disconnected" | "stalle
 export interface CoreApiFixture {
   api: CoreApi;
   dispose(): void | Promise<void>;
+  /** Counts hint requests dispatched to the fixture's backend or mock producer. */
+  hintRequestsStarted(): number | Promise<number>;
   /** For the stalled fixture, resolves once the adapter's producer has stopped. */
   waitForHintCancellation(): Promise<void>;
 }
@@ -62,7 +64,7 @@ async function rejectsWith(result: Promise<unknown>, code: ApiErrorCode) {
   throw new Error(`expected rejection with ${code}, but resolved`);
 }
 
-async function readHint(events: AsyncIterable<HintEvent>, afterFirstChunk?: () => void) {
+async function readHint(events: AsyncIterable<HintEvent>) {
   const chunks: Chunk[] = [];
   let terminal: Terminal | undefined;
   for await (const event of events) {
@@ -70,7 +72,6 @@ async function readHint(events: AsyncIterable<HintEvent>, afterFirstChunk?: () =
     if (event.kind === "chunk") {
       assert(event.markdown.length > 0, "received an empty hint chunk");
       chunks.push(event);
-      if (chunks.length === 1) afterFirstChunk?.();
     } else {
       terminal = event;
     }
@@ -186,19 +187,25 @@ export function coreApiContract(createFixture: CreateFixture) {
     "cancels a stalled hint after the first chunk and stops the producer": run("stalled", async (fixture) => {
       await grantConsent(fixture.api);
       const controller = new AbortController();
-      const events = fixture.api.nextHint(aiRequest, controller.signal);
-      const { chunks, terminal } = await readHint(events, () => controller.abort());
-      expectChunks(chunks, contractData.aiExercise.chunks[0], "ai", "l1");
-      assert(terminal.kind === "cancelled", `expected cancelled, got ${terminal.kind}`);
+      const iterator = fixture.api.nextHint(aiRequest, controller.signal)[Symbol.asyncIterator]();
+      const first = await iterator.next();
+      assert(!first.done && first.value.kind === "chunk", "expected a chunk before the stall");
+      expectChunks([first.value], contractData.aiExercise.chunks[0], "ai", "l1");
+      const pending = iterator.next();
+      controller.abort();
+      const terminal = await pending;
+      assert(!terminal.done && terminal.value.kind === "cancelled", "aborted read must yield cancelled");
+      assert((await iterator.next()).done === true, "received events after cancellation");
       await fixture.waitForHintCancellation();
     }),
 
-    "reports cancellation without content when the signal is already aborted": run("normal", async ({ api }) => {
+    "does not dispatch when the signal is already aborted": run("normal", async (fixture) => {
       const controller = new AbortController();
       controller.abort();
-      const { chunks, terminal } = await readHint(api.nextHint(authoredRequest, controller.signal));
+      const { chunks, terminal } = await readHint(fixture.api.nextHint(authoredRequest, controller.signal));
       assert(chunks.length === 0, "received content after pre-start cancellation");
       assert(terminal.kind === "cancelled", `expected cancelled, got ${terminal.kind}`);
+      assert(await fixture.hintRequestsStarted() === 0, "pre-aborted hint was dispatched");
     }),
 
     "stops the producer when the consumer closes the iterator": run("stalled", async (fixture) => {

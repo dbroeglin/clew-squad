@@ -48,7 +48,8 @@ test("the cancellation case verifies producer cleanup, not just a cancelled even
         giveConsent: async () => ({ inventoryVersion: 2, granted: true }),
         async *nextHint(_request, signal) {
           yield partial;
-          assert.ok(signal.aborted, "the consumer must abort after the first chunk");
+          assert.ok(!signal.aborted, "the next read must be pending before the abort");
+          await new Promise((resolve) => signal.addEventListener("abort", resolve, { once: true }));
           stopped = true;
           yield { kind: "cancelled" };
         },
@@ -62,4 +63,21 @@ test("the cancellation case verifies producer cleanup, not just a cancelled even
   });
   await cases["cancels a stalled hint after the first chunk and stops the producer"]();
   assert.ok(observedCleanup, "the contract must verify cleanup before passing");
+});
+
+test("the contract rejects dispatch on a pre-aborted hint even if it yields cancelled", async () => {
+  const cases = coreApiContract(() => {
+    let started = 0;
+    return {
+      api: {
+        async *nextHint() {
+          started++;
+          yield { kind: "cancelled" };
+        },
+      },
+      dispose() {},
+      hintRequestsStarted: () => started,
+    };
+  });
+  await assert.rejects(cases["does not dispatch when the signal is already aborted"], /was dispatched/);
 });
