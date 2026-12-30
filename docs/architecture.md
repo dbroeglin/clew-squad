@@ -160,7 +160,8 @@ The body is Markdown with `$…$` / `$$…$$` math. The format will be specified
 
 ## 8. Contract tests and local server hardening
 
-- A shared TypeScript contract test suite, written against `CoreApi`, runs against the Tauri adapter and the HTTP adapter ([ADR-0002](adr/0002-rust-core-tauri-axum.md)).
+- `CoreApi` is the M1 boundary for listing packs, reading exercises, requesting hints, recording progress and managing consent. Packs list the exercise IDs needed to open their Markdown. Progress writes refer to those same stable IDs (ADR-0013); the learner store owns timestamps and persistence. Consent status reports the current inventory version, and a grant must name the version shown to the learner (ADR-0014).
+- A shared TypeScript contract test suite, written against `CoreApi`, is used by the mock (#30), Tauri (#31) and HTTP (#15) adapters ([ADR-0002](adr/0002-rust-core-tauri-axum.md)). Each adapter provides an isolated fixture; assertions are shared.
 - `apps/server` binds to loopback only (network access is deferred until multi-user web mode), checks `Host`/`Origin`, requires a per-launch session token, and refuses to start unless the Copilot client is in `ClientMode::Empty` ([ADR-0015](adr/0015-web-mode-self-hosted-single-user.md)).
 
 ## 9. Layout extensibility
