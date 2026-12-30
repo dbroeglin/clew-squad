@@ -1,0 +1,149 @@
+# Architecture overview
+
+Status: draft v1 (2026-12-30). Owner: Kaveh. Requirements: [`requirements.md`](requirements.md). Decisions: [`adr/`](adr/README.md).
+
+## 1. Principles
+
+1. **Features ⟂ content ⟂ learner model.** Feature code (tutoring, planning, gamification) reads content through a typed content API and learner state through a learner API. Neither content nor learner data contains feature logic; the learner model holds IDs, not content ([ADR-0006](adr/0006-separate-features-content-learner-model.md)).
+2. **One Rust core, two shells.** All domain logic and AI calls live in Rust crates. Desktop (Tauri) and web (axum) are thin shells over the same core API ([ADR-0002](adr/0002-rust-core-tauri-axum.md)).
+3. **One UI, two transports.** The React UI talks to a single TypeScript `CoreApi` interface with a Tauri adapter and an HTTP adapter.
+4. **Plain files first.** Markdown + YAML for content and enrichments; git-friendly files for learner data. No database server, no graph store until needed ([ADR-0009](adr/0009-defer-relate-graph-db.md)).
+5. **AI only on the Rust side**, behind a provider trait, gated by consent ([ADR-0004](adr/0004-copilot-sdk-ai-provider.md), [ADR-0014](adr/0014-cloud-ai-consent-gate.md)).
+
+## 2. Components
+
+```mermaid
+flowchart LR
+  subgraph UI["ui/ (React + Primer React)"]
+    Shell["Three-pane shell<br/>sidebar · content · tutor"]
+    Client["CoreApi (TS interface)"]
+    TA["Tauri adapter<br/>invoke()"]
+    HA["HTTP adapter<br/>fetch + SSE"]
+    Shell --> Client
+    Client --> TA
+    Client --> HA
+  end
+
+  subgraph Desktop["apps/desktop (Tauri)"]
+    Cmd["Tauri commands"]
+  end
+  subgraph Server["apps/server (axum)"]
+    Routes["HTTP routes / SSE"]
+  end
+
+  TA --> Cmd
+  HA --> Routes
+
+  subgraph Core["crates/ (Rust)"]
+    API["core: app service API<br/>(use cases, DTOs)"]
+    Content["content: packs, parser,<br/>validator, IDs"]
+    Learner["learner: events, progress,<br/>mastery, overlay store"]
+    Features["features: tutor, planner,<br/>gamification"]
+    AI["ai: Provider trait<br/>Copilot SDK impl"]
+    API --> Features
+    Features --> Content
+    Features --> Learner
+    Features --> AI
+  end
+
+  Cmd --> API
+  Routes --> API
+
+  Packs[("Course packs<br/>Markdown dirs / git repos")]
+  LData[("Learner space<br/>events, notes, overlay")]
+  Copilot[["Copilot runtime<br/>(in-process, native)"]]
+  Content --> Packs
+  Learner --> LData
+  AI --> Copilot
+  Copilot -.-> Cloud(("GitHub Copilot<br/>models"))
+```
+
+## 3. Repository layout (proposal)
+
+```text
+crates/
+  core/        # application service API: use cases + serde DTOs shared by both shells
+  content/     # pack manifest, Markdown/front-matter parsing, IDs, validator (also a CLI bin)
+  learner/     # event log, progress, mastery estimates, enrichment overlay store
+  features/    # tutor (hint policy), planner (spaced repetition), gamification rules
+  ai/          # Provider trait, CopilotProvider (copilot-sdk), FakeProvider for tests
+apps/
+  desktop/     # Tauri shell: commands -> core, keychain, OS integration
+  server/      # axum shell: routes + SSE -> core, serves built ui/
+ui/            # React + Primer React (Vite), CoreApi + adapters, i18n (en, fr)
+packs/
+  sample-pt/   # sample course pack used by M1 and tests
+docs/
+```
+
+Dependency rule: `content` and `learner` do not depend on each other or on `features`/`ai`. `features` depends on `content`, `learner`, `ai`. `core` depends on all. Shells depend only on `core`. `learner` depends on `content` only for the `ItemId` type (or both depend on a tiny `ids` module inside `core`, to be decided at scaffolding).
+
+The DTOs in `core` are the API contract. TypeScript types are generated from them (for example with `ts-rs` or `specta`) so both adapters stay in sync. Streaming (AI tokens) uses Tauri events on desktop and SSE on web.
+
+## 4. Stable IDs
+
+Proposed in [ADR-0013](adr/0013-stable-content-ids.md):
+
+- Pack ID: reverse-DNS-like slug declared in the manifest, e.g. `fr.prepa.pt.maths`.
+- Item ID: `id` in front matter, short slug unique within the pack, generated once and never changed (e.g. `ex-series-entieres-07`). Renaming a file or title does not change it.
+- Global reference: `<pack-id>:<item-id>` (e.g. `fr.prepa.pt.maths:ex-series-entieres-07`).
+- Sub-items (parts, hints) use fragments: `…:ex-series-entieres-07#q2`, `…#hint-3`.
+- Skills are items too (`skill-…`) so prerequisites and mastery reference IDs, not names.
+
+## 5. Course pack layout (sketch)
+
+```text
+my-pack/
+  pack.yaml                 # id, title, language, version, license, authors, subjects
+  skills/
+    skills.yaml             # skill IDs, labels, prerequisite skill IDs
+  chapters/
+    01-series-entieres/
+      index.md              # chapter front matter (id, title, skills)
+      ex-07.md              # exercise
+      ex-07.solution.md     # solution (optional, hidden by default)
+  assets/
+    fig-07.svg
+```
+
+Exercise front matter sketch:
+
+```yaml
+---
+id: ex-series-entieres-07
+title: Rayon de convergence
+skills: [skill-rayon-convergence, skill-regle-dalembert]
+prerequisites: [ex-series-entieres-03]
+difficulty: 2          # 1..5
+estimated_minutes: 20
+hints:
+  - id: hint-1
+    text: "Quelle règle permet de comparer |a_{n+1}/a_n| ?"
+  - id: hint-2
+    text: "Calcule la limite de $\\left|\\frac{a_{n+1}}{a_n}\\right|$."
+---
+```
+
+The body is Markdown with `$…$` / `$$…$$` math. The format will be specified in `docs/pack-format.md` (M1 issue).
+
+## 6. Data locations
+
+| Data | Desktop | Web (self-hosted) |
+|---|---|---|
+| Installed packs | `<app data>/packs/<pack-id>/` (or a user-chosen folder) | server `--data-dir/packs/` |
+| Learner space (events, progress, overlay) | `<app data>/learner/<profile>/` | server `--data-dir/learner/<profile>/` |
+| Settings, consent records | `<app data>/settings.yaml` | server `--data-dir/settings.yaml` |
+| Credentials | OS keychain | server-side secret store / env (see ADR-0015) |
+| Copilot SDK runtime state | SDK `base_directory` under `<app data>/copilot/` | same under data dir |
+
+`<app data>` is Tauri's per-OS app data directory (e.g. `~/Library/Application Support/<bundle-id>/` on macOS). Learner space layout follows [ADR-0012](adr/0012-learner-data-storage-format.md) so it can later be a private git repository.
+
+## 7. AI integration
+
+- `ai::Provider` trait: `hint(request) -> stream`, `chat(request) -> stream`, later `read_capture(image)`. The trait takes feature-level requests (exercise text, hint level, policy), not raw prompts from the UI.
+- `CopilotProvider` uses the Rust `copilot-sdk` crate. Verified from the SDK README (2026-12-30): default feature `bundled-in-process` loads the native Copilot runtime in-process over a C ABI (no separate CLI install, no Node.js); subprocess (`SpawnedStdio`/`SpawnedTcp`) and external TCP runtime are alternatives; Rust ≥ 1.94; auth via signed-in user, OAuth GitHub App user token, env token, or BYOK; image attachments supported. **Unverified**: tool lock-down for a non-coding tutor session, bundling/signing in Tauri, behaviour with several users on one server. See [ADR-0004](adr/0004-copilot-sdk-ai-provider.md).
+- All calls pass a consent check and a data-minimisation step in `features` before reaching the provider ([ADR-0014](adr/0014-cloud-ai-consent-gate.md)).
+
+## 8. Layout extensibility
+
+The UI shell declares panes in one layout config (`left`, `center`, `right`, each a registered view). Views do not assume their position, so panes can later be resized, collapsed, swapped or made user-configurable ([ADR-0003](adr/0003-react-primer-three-pane-ui.md)).
