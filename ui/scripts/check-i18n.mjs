@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Fails when a message key exists in one locale catalogue but not another,
 // or when a message is empty. Usage: node scripts/check-i18n.mjs [catalogue-dir]
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -37,7 +37,8 @@ export function checkCatalogues(catalogues) {
   return problems;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// Compare real paths so a symlinked invocation path still runs the check.
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const dir = process.argv[2] ? resolve(process.argv[2]) : DEFAULT_DIR;
   const catalogues = loadCatalogues(dir);
   const problems = checkCatalogues(catalogues);

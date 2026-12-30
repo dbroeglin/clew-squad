@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { checkCatalogues } from "../scripts/check-i18n.mjs";
@@ -31,4 +34,12 @@ test("CLI exits non-zero on a missing key", () => {
 test("CLI passes on the shipped catalogues", () => {
   const result = spawnSync(process.execPath, [script], { encoding: "utf8" });
   assert.equal(result.status, 0, result.stderr);
+});
+
+test("CLI still checks when invoked through a symlinked path", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "check-i18n-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  symlinkSync(dirname(script), join(dir, "scripts"));
+  const result = spawnSync(process.execPath, [join(dir, "scripts", "check-i18n.mjs"), fixture], { encoding: "utf8" });
+  assert.equal(result.status, 1);
 });
