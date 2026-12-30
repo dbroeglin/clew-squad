@@ -1,6 +1,6 @@
 # Architecture overview
 
-Status: draft v1 (2026-12-30). Owner: Kaveh. Requirements: [`requirements.md`](requirements.md). Decisions: [`adr/`](adr/README.md).
+Status: draft v2 (2026-12-30, revised after owner decisions and review). Owner: Kaveh. Requirements: [`requirements.md`](requirements.md). Decisions: [`adr/`](adr/README.md).
 
 ## 1. Principles
 
@@ -73,7 +73,7 @@ apps/
 ui/            # React + Primer React (Vite), CoreApi + adapters, i18n (en, fr)
 packs/
   sample-pt/   # sample course pack used by M1 and tests
-docs/
+docs/        # requirements, architecture, ADRs, privacy/ai-data-inventory.md
 ```
 
 Dependency rule: `content` and `learner` do not depend on each other or on `features`/`ai`. `features` depends on `content`, `learner`, `ai`. `core` depends on all. Shells depend only on `core`. `learner` depends on `content` only for the `ItemId` type (or both depend on a tiny `ids` module inside `core`, to be decided at scaffolding).
@@ -94,7 +94,7 @@ Proposed in [ADR-0013](adr/0013-stable-content-ids.md):
 
 ```text
 my-pack/
-  pack.yaml                 # id, title, language, version, license, authors, subjects
+  pack.yaml                 # id, title, language, format_version, version, license (SPDX, optional), authors, subjects
   skills/
     skills.yaml             # skill IDs, labels, prerequisite skill IDs
   chapters/
@@ -116,6 +116,7 @@ skills: [skill-rayon-convergence, skill-regle-dalembert]
 prerequisites: [ex-series-entieres-03]
 difficulty: 2          # 1..5
 estimated_minutes: 20
+license: CC-BY-SA-4.0   # optional, overrides pack license
 hints:
   - id: hint-1
     text: "Quelle règle permet de comparer |a_{n+1}/a_n| ?"
@@ -131,19 +132,32 @@ The body is Markdown with `$…$` / `$$…$$` math. The format will be specified
 | Data | Desktop | Web (self-hosted) |
 |---|---|---|
 | Installed packs | `<app data>/packs/<pack-id>/` (or a user-chosen folder) | server `--data-dir/packs/` |
-| Learner space (events, progress, overlay) | `<app data>/learner/<profile>/` | server `--data-dir/learner/<profile>/` |
+| Learner space (per-device events, plan, overlay) | `<app data>/learner/<profile>/` | server `--data-dir/learner/<profile>/` |
 | Settings, consent records | `<app data>/settings.yaml` | server `--data-dir/settings.yaml` |
-| Credentials | OS keychain | server-side secret store / env (see ADR-0015) |
+| Copilot credentials (pilot) | managed by the Copilot runtime from the Copilot CLI login (CLI store and SDK `base_directory`); the app never writes them | same, for the OS user running the server |
+| App-managed secrets (later: OAuth tokens, BYOK keys) | OS keychain | server-side secret store |
+| Web session token | — | per-launch, in memory (ADR-0015) |
 | Copilot SDK runtime state | SDK `base_directory` under `<app data>/copilot/` | same under data dir |
 
-`<app data>` is Tauri's per-OS app data directory (e.g. `~/Library/Application Support/<bundle-id>/` on macOS). Learner space layout follows [ADR-0012](adr/0012-learner-data-storage-format.md) so it can later be a private git repository.
+`<app data>` is Tauri's per-OS app data directory (e.g. `~/Library/Application Support/<bundle-id>/` on macOS). Learner space layout follows [ADR-0012](adr/0012-learner-data-storage-format.md) (per-device event files) so it can later be a private git repository. One OS user account per student; shared computers are not supported (NFR-DEVICE-01).
 
 ## 7. AI integration
 
-- `ai::Provider` trait: `hint(request) -> stream`, `chat(request) -> stream`, later `read_capture(image)`. The trait takes feature-level requests (exercise text, hint level, policy), not raw prompts from the UI.
-- `CopilotProvider` uses the Rust `copilot-sdk` crate. Verified from the SDK README (2026-12-30): default feature `bundled-in-process` loads the native Copilot runtime in-process over a C ABI (no separate CLI install, no Node.js); subprocess (`SpawnedStdio`/`SpawnedTcp`) and external TCP runtime are alternatives; Rust ≥ 1.94; auth via signed-in user, OAuth GitHub App user token, env token, or BYOK; image attachments supported. **Unverified**: tool lock-down for a non-coding tutor session, bundling/signing in Tauri, behaviour with several users on one server. See [ADR-0004](adr/0004-copilot-sdk-ai-provider.md) and spike #1.
-- All calls pass a consent check and a data-minimisation step in `features` before reaching the provider ([ADR-0014](adr/0014-cloud-ai-consent-gate.md)).
+- `ai::Provider` trait: `hint(request) -> stream`, `chat(request) -> stream`, later `read_capture(image)`. Requests are feature-level (exercise, hint level, policy), not raw prompts from the UI. BYOK (remote and local models) will implement the same trait later.
+- `CopilotProvider` uses `copilot-sdk` **2.0.x preview, pinned to an exact version** ([ADR-0004](adr/0004-copilot-sdk-ai-provider.md)):
+  - in-process runtime by default; transport configurable, `SpawnedStdio` fallback (crash isolation, macOS signing);
+  - signed-in-user mode reusing the learner's Copilot CLI login (pilot);
+  - `ClientMode::Empty`, `available_tools` allowlist of our tools only, skills/memory/custom agents off, empty per-session working directory, client telemetry off; a test asserts no built-in tools are exposed;
+  - Linux builds need OpenSSL 3; no static musl.
+- Hint flow ([ADR-0017](adr/0017-hint-and-solution-policy.md)): authored hints verbatim first (no AI call, offline), then labelled AI hints on request, capped at L4; only authored solutions are revealed.
+- Every AI call passes the consent check and is built from the fields listed in the versioned [AI data inventory](privacy/ai-data-inventory.md); payload tests enforce it ([ADR-0014](adr/0014-cloud-ai-consent-gate.md)).
+- Open items tracked in spike #1: `ClientMode::Empty` behaviour, signed/notarised macOS build, model availability.
 
-## 8. Layout extensibility
+## 8. Contract tests and local server hardening
+
+- A shared TypeScript contract test suite, written against `CoreApi`, runs against the Tauri adapter and the HTTP adapter ([ADR-0002](adr/0002-rust-core-tauri-axum.md)).
+- `apps/server` binds to loopback, checks `Host`/`Origin`, requires a per-launch session token, and refuses to start unless the Copilot client is in `ClientMode::Empty` ([ADR-0015](adr/0015-web-mode-self-hosted-single-user.md)).
+
+## 9. Layout extensibility
 
 The UI shell declares panes in one layout config (`left`, `center`, `right`, each a registered view). Views do not assume their position, so panes can later be resized, collapsed, swapped or made user-configurable ([ADR-0003](adr/0003-react-primer-three-pane-ui.md)).
