@@ -1,0 +1,7 @@
+{
+  "app.title": "Clew",
+  "settings.language.label": "Langue",
+  "settings.language.system": "Suivre le système ({language})",
+  "settings.language.en": "English",
+  "settings.language.fr": "Français"
+}
