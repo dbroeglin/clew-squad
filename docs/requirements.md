@@ -1,6 +1,6 @@
 # Product requirements
 
-Status: draft v3 (2026-12-30, feature requirements moved into epics). Owner: Kaveh (Architect); requirements quality and traceability: Nahida. Decisions: [`adr/`](adr/README.md). Architecture: [`architecture.md`](architecture.md). How to change requirements: [requirements workflow](engineering/requirements-workflow.md).
+Status: draft v3.1 (2026-12-30, feature requirements in epics; owner answers applied). Owner: Kaveh (Architect); requirements quality and traceability: Nahida. Decisions: [`adr/`](adr/README.md). Architecture: [`architecture.md`](architecture.md). How to change requirements: [requirements workflow](engineering/requirements-workflow.md).
 
 This file holds only **cross-cutting, long-lived rules**: vision, personas, non-functional requirements, privacy, the hint and solution policy, pilot criteria, scope exclusions and the glossary. **Feature requirements (`FR-*`) live in their epic issue** as user stories with acceptance criteria ([§ 3](#3-feature-requirements-live-in-epics)).
 
@@ -63,6 +63,7 @@ These rules bind every feature that shows hints or calls AI (tutor, free questio
 | POL-HINT-03 | **Authored first.** Authored hints are shown verbatim, in order, before any AI hint, with no AI call. AI hints are given only on request, after the ladder is exhausted or when there is none, and never above L4. |
 | POL-HINT-04 | **Authored solutions only.** Only a pack-authored solution can be revealed, by an explicit, confirmed learner action; each reveal is logged as a learner event. |
 | POL-HINT-05 | **Provenance.** Every hint is labelled *Authored* or *AI*; a permanent note says AI hints can be wrong; learners can report a hint. |
+| POL-HINT-06 | **Provider-independent.** Compliance is enforced by the instructions the app gives the Copilot SDK (system instructions, tools), the same for every provider and model. A new provider or model needs no separate approval; the ADR-0017 evaluation verifies these instructions. |
 
 ## 5. Non-functional requirements (`NFR`)
 
@@ -136,8 +137,11 @@ Pilot students are adults on personal devices with a GitHub Copilot subscription
 2. **`ClientMode::Empty`**: confirm it exposes no built-in tools when given an `available_tools` allowlist, and that skills/memory/custom agents can be disabled. Spike (#1).
 3. **Model availability** for Copilot Free / Education plans and rate limits. Spike (#1).
 4. **SDK preview churn**: copilot-sdk 2.0.x is a preview; budget for breaking changes.
-5. **Pack licensing defaults** for curated packs (which SPDX licence?).
-6. **Minimum OS versions** and whether pilot students' laptops allow installing unsigned/early builds.
+5. **Minimum OS versions** and whether pilot students' laptops allow installing unsigned/early builds. Decide before the pilot.
+
+Resolved:
+
+- **Pack licence** (2026-12-30, Dominique): the author chooses; no default for now. The optional `license` field stays (FR-CONTENT-10).
 
 ## 9. Glossary
 

@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-30
 - Deciders: Dominique Broeglin, Kaveh, Lisa
-- Requirements: POL-HINT-01…05, FR-TUTOR-02, FR-TUTOR-03, FR-TUTOR-12, FR-TUTOR-13, PILOT-04, PILOT-M2
+- Requirements: POL-HINT-01…06, FR-TUTOR-02, FR-TUTOR-03, FR-TUTOR-12, FR-TUTOR-13, PILOT-04, PILOT-M2
 - Issues: #11, #12, #33, #38, epic #24
 
 ## Context
