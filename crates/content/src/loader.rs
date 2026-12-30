@@ -104,6 +104,8 @@ struct ExerciseDraft {
     exercise: Exercise,
     origin: Origin,
     part_lines: Vec<usize>,
+    /// A part heading was rejected, so `part=` references cannot be checked reliably.
+    parts_incomplete: bool,
 }
 
 struct SolutionDraft {
@@ -626,6 +628,7 @@ impl Loader {
 
         let mut parts: Vec<Part> = Vec::new();
         let mut part_lines = Vec::new();
+        let mut parts_incomplete = false;
         let mut statement_end = body.text.len();
         for (i, heading) in headings.iter().enumerate().skip(1) {
             match heading.level {
@@ -635,12 +638,15 @@ impl Loader {
                         statement_end = statement_end.min(heading.start);
                     }
                     let Some(pairs) = self.annotation(path, heading, &[("id", has_parts)]) else {
+                        parts_incomplete = true;
                         continue;
                     };
                     let Some(id) = value(&pairs, "id") else {
+                        parts_incomplete |= has_parts;
                         continue;
                     };
                     if !self.fragment_id(path, heading, id) {
+                        parts_incomplete = true;
                         continue;
                     }
                     if let Some(first) = parts.iter().position(|p| p.id == id) {
@@ -690,6 +696,7 @@ impl Loader {
             exercise,
             origin,
             part_lines,
+            parts_incomplete,
         })
     }
 
@@ -809,8 +816,10 @@ impl Loader {
         );
         let mut previous: Option<HintLevel> = None;
         for (k, heading) in inner.iter().enumerate() {
-            if heading.level > 3 {
-                self.annotation(path, heading, &[]);
+            if heading.level != 3 {
+                if heading.level > 3 {
+                    self.annotation(path, heading, &[]);
+                }
                 continue;
             }
             let Some(pairs) = self.annotation(path, heading, &[("id", true), ("level", true)])
@@ -869,11 +878,8 @@ impl Loader {
         solutions: &[SolutionDraft],
     ) -> HashMap<String, (Kind, Location)> {
         let mut ids = HashMap::new();
-        for skill in skills {
-            let location = Location::line(
-                skills_path,
-                frontmatter::entry_line(skills_yaml, 1, &skill.id),
-            );
+        for (n, skill) in skills.iter().enumerate() {
+            let location = skill_location(skills, n, skills_path, skills_yaml);
             self.register(&mut ids, &skill.id, Kind::Skill, location);
         }
         for draft in chapters {
@@ -999,7 +1005,11 @@ impl Loader {
                     fragments.push((hint.id.clone(), location));
                 }
             }
-            for (part, line) in &draft.part_refs {
+            for (part, line) in draft
+                .part_refs
+                .iter()
+                .filter(|_| !exercise.parts_incomplete)
+            {
                 if !exercise.exercise.parts.iter().any(|p| p.id == *part) {
                     self.error(
                         ErrorKind::MissingReference,
@@ -1020,11 +1030,8 @@ impl Loader {
         chapters: &[ChapterDraft],
         ids: &HashMap<String, (Kind, Location)>,
     ) {
-        for skill in skills {
-            let at = Location::line(
-                skills_path,
-                frontmatter::entry_line(skills_yaml, 1, &skill.id),
-            );
+        for (n, skill) in skills.iter().enumerate() {
+            let at = skill_location(skills, n, skills_path, skills_yaml);
             for id in &skill.prerequisites {
                 self.reference(ids, id, &[Kind::Skill], "prerequisites", &at);
             }
@@ -1079,6 +1086,13 @@ impl Loader {
         };
         self.error(ErrorKind::MissingReference, at.clone(), message);
     }
+}
+
+/// Location of `skills[n]`, telling apart entries that share an ID.
+fn skill_location(skills: &[Skill], n: usize, path: &Path, yaml: &str) -> Location {
+    let id = &skills[n].id;
+    let nth = skills[..n].iter().filter(|s| s.id == *id).count();
+    Location::line(path, frontmatter::entry_line(yaml, 1, id, nth))
 }
 
 fn value<'p>(pairs: &'p [(String, String)], key: &str) -> Option<&'p str> {
@@ -1432,6 +1446,46 @@ mod tests {
                 (ErrorKind::Structure, Some(11)),
                 (ErrorKind::Annotation, Some(13)),
                 (ErrorKind::Structure, Some(15)),
+            ]
+        );
+    }
+
+    #[test]
+    fn duplicate_skill_ids_point_at_each_entry() {
+        let dir = valid_pack();
+        write(
+            dir.path(),
+            "skills/skills.yaml",
+            "skills:\n  - id: skill-a\n    label: A\n  - id: skill-b\n    label: B\n  - id: skill-a\n    label: A2\n",
+        );
+        let error = only_error(dir.path());
+        assert_eq!(error.kind, ErrorKind::DuplicateId);
+        assert_eq!(error.location.line, Some(6));
+        assert_eq!(error.related.unwrap().line, Some(2));
+    }
+
+    #[test]
+    fn rejected_headings_do_not_cascade() {
+        let dir = valid_pack();
+        write(
+            dir.path(),
+            "chapters/01-one/ex.md",
+            "---\nid: ex-one\n---\n# Ex\n\n## Q1 <!-- id=q1 x=y -->\n",
+        );
+        write(
+            dir.path(),
+            "chapters/01-one/ex.solution.md",
+            "---\nid: sol-one\nexercise: ex-one\n---\n# S\n\n## Hints <!-- section=hints -->\n\n### H <!-- id=hint-1 level=L1 -->\n\n# Stray\n\n## Solution <!-- section=solution -->\n\n### Q1 <!-- part=q1 -->\n",
+        );
+        let found: Vec<_> = errors(dir.path())
+            .iter()
+            .map(|e| (e.kind, e.location.line))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                (ErrorKind::Annotation, Some(6)),
+                (ErrorKind::Structure, Some(11)),
             ]
         );
     }

@@ -52,17 +52,16 @@ pub(crate) fn scan(body: &str, first_line: usize) -> Scan {
         annotation_errors: Vec::new(),
     };
     let mut depth = 0usize;
-    // (level, start offset, range of a trailing comment candidate)
-    let mut current: Option<(u8, usize, Option<std::ops::Range<usize>>)> = None;
+    // (level, source range, range of a trailing comment candidate)
+    let mut current: Option<(u8, std::ops::Range<usize>, Option<std::ops::Range<usize>>)> = None;
 
     for (event, range) in Parser::new_ext(body, options).into_offset_iter() {
-        if let Some((level, start, trailing)) = current.as_mut() {
+        if let Some((_, _, trailing)) = current.as_mut() {
             match event {
                 Event::End(TagEnd::Heading(_)) if depth == 1 => {
-                    let (level, start, trailing) = (*level, *start, trailing.take());
-                    current = None;
+                    let (level, source, trailing) = current.take().expect("heading in progress");
                     depth = 0;
-                    finish_heading(body, first_line, level, start, trailing, &mut result);
+                    finish_heading(body, first_line, level, source, trailing, &mut result);
                     continue;
                 }
                 Event::InlineHtml(ref html) if html.starts_with("<!--") => {
@@ -74,7 +73,7 @@ pub(crate) fn scan(body: &str, first_line: usize) -> Scan {
         }
         match event {
             Event::Start(Tag::Heading { level, .. }) if depth == 0 => {
-                current = Some((level as u8, range.start, None));
+                current = Some((level as u8, range, None));
                 depth += 1;
             }
             Event::Start(_) => depth += 1,
@@ -89,23 +88,30 @@ fn finish_heading(
     body: &str,
     first_line: usize,
     level: u8,
-    start: usize,
+    source: std::ops::Range<usize>,
     trailing: Option<std::ops::Range<usize>>,
     result: &mut Scan,
 ) {
+    let start = source.start;
     let line = line_of(body, first_line, start);
     let line_end = body[start..].find('\n').map_or(body.len(), |i| start + i);
     let end = (line_end + 1).min(body.len());
     let text = &body[start..line_end];
     let indent = text.len() - text.trim_start_matches(' ').len();
-    if !text[indent..].starts_with('#') {
+    let hashes = text[indent..].bytes().take_while(|&b| b == b'#').count();
+    let is_atx = (1..=6).contains(&hashes)
+        && text[indent + hashes..]
+            .chars()
+            .next()
+            .is_none_or(|c| c == ' ' || c == '\t')
+        && !body[source].trim_end().contains('\n');
+    if !is_atx {
         result.structure_errors.push((
             line,
             "setext headings (underlined with `===` or `---`) are not allowed; use an ATX heading (`#`)".into(),
         ));
         return;
     }
-    let hashes = text[indent..].bytes().take_while(|&b| b == b'#').count();
     let content_start = start + indent + hashes;
 
     let mut content_end = line_end;
@@ -250,8 +256,12 @@ mod tests {
 
     #[test]
     fn reports_setext_and_malformed_annotations() {
-        let scan = scan("Title\n=====\n\n## A <!-- id=q1 id=q2 -->\n", 1);
-        assert_eq!(scan.structure_errors[0].0, 1);
+        let scan = scan(
+            "Title\n=====\n\n## A <!-- id=q1 id=q2 -->\n\n#hash\n---\n",
+            1,
+        );
+        let setext_lines: Vec<_> = scan.structure_errors.iter().map(|e| e.0).collect();
+        assert_eq!(setext_lines, [1, 6]);
         assert_eq!(scan.annotation_errors[0].0, 4);
         assert_eq!(scan.headings[0].annotation, Annotation::Invalid);
     }

@@ -58,35 +58,69 @@ pub(crate) fn parse<T: DeserializeOwned>(
         let line = error
             .location()
             .map_or(first_line, |location| first_line + location.line() - 1);
-        let mut message = error.to_string();
-        if let Some(at) = message.rfind(" at line ") {
-            message.truncate(at);
-        }
+        let message = strip_positions(&error.to_string());
+        // serde reports duplicate fields without a position: point at the second occurrence.
+        let line = match message
+            .strip_prefix("duplicate field `")
+            .and_then(|rest| rest.split_once('`'))
+        {
+            Some((key, _)) => key_lines(yaml, first_line, key).nth(1).unwrap_or(line),
+            None => line,
+        };
         (line, message)
+    })
+}
+
+/// Removes ` at line N column M` fragments, whose lines are relative to the YAML block.
+fn strip_positions(message: &str) -> String {
+    let mut out = String::new();
+    let mut rest = message;
+    while let Some(at) = rest.find(" at line ") {
+        out.push_str(&rest[..at]);
+        let after = &rest[at + " at line ".len()..];
+        let digits = after.len() - after.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+        let after = &after[digits..];
+        rest = match after.strip_prefix(" column ") {
+            Some(column) => column.trim_start_matches(|c: char| c.is_ascii_digit()),
+            None => after,
+        };
+    }
+    out.push_str(rest);
+    out
+}
+
+fn key_lines<'a>(
+    yaml: &'a str,
+    first_line: usize,
+    key: &'a str,
+) -> impl Iterator<Item = usize> + 'a {
+    yaml.lines().enumerate().filter_map(move |(index, line)| {
+        line.strip_prefix(key)
+            .is_some_and(|rest| rest.trim_start().starts_with(':'))
+            .then_some(first_line + index)
     })
 }
 
 /// Line of the top-level `key:` in `yaml`, or `first_line` if it is not found.
 pub(crate) fn key_line(yaml: &str, first_line: usize, key: &str) -> usize {
-    yaml.lines()
-        .position(|line| {
-            line.strip_prefix(key)
-                .is_some_and(|rest| rest.trim_start().starts_with(':'))
-        })
-        .map_or(first_line, |index| first_line + index)
+    key_lines(yaml, first_line, key)
+        .next()
+        .unwrap_or(first_line)
 }
 
-/// Line of the list entry whose `id:` is `id` in `yaml`, or `first_line` if it is not found.
-pub(crate) fn entry_line(yaml: &str, first_line: usize, id: &str) -> usize {
+/// Line of the `nth` (0-based) list entry whose `id:` is `id`, or `first_line` if not found.
+pub(crate) fn entry_line(yaml: &str, first_line: usize, id: &str, nth: usize) -> usize {
     yaml.lines()
-        .position(|line| {
+        .enumerate()
+        .filter(|(_, line)| {
             let line = line.trim_start();
             let line = line.strip_prefix('-').unwrap_or(line).trim_start();
             line.strip_prefix("id")
                 .and_then(|rest| rest.trim_start().strip_prefix(':'))
                 .is_some_and(|value| value.trim().trim_matches(['\'', '"']) == id)
         })
-        .map_or(first_line, |index| first_line + index)
+        .nth(nth)
+        .map_or(first_line, |(index, _)| first_line + index)
 }
 
 #[cfg(test)]
@@ -112,7 +146,26 @@ mod tests {
     fn finds_key_and_entry_lines() {
         let yaml = "skills:\n  - id: a\n    label: A\n  - id: 'b'\n";
         assert_eq!(key_line(yaml, 2, "skills"), 2);
-        assert_eq!(entry_line(yaml, 1, "a"), 2);
-        assert_eq!(entry_line(yaml, 1, "b"), 4);
+        assert_eq!(entry_line(yaml, 1, "a", 0), 2);
+        assert_eq!(entry_line(yaml, 1, "b", 0), 4);
+        assert_eq!(entry_line("- id: a\n- id: a\n", 1, "a", 1), 2);
+    }
+
+    #[test]
+    fn yaml_errors_use_file_lines() {
+        #[derive(Debug, serde::Deserialize)]
+        #[allow(dead_code)]
+        struct Fm {
+            id: String,
+            #[serde(default)]
+            skills: Vec<String>,
+            #[serde(default)]
+            minutes: Option<u32>,
+        }
+        let (line, _) = parse::<Fm>("id: ex\nminutes: 3\nminutes: 4\n", 2).unwrap_err();
+        assert_eq!(line, 4);
+        let (line, message) = parse::<Fm>("id: ex\nskills: [a\nminutes: 3\n", 2).unwrap_err();
+        assert!(!message.contains(" at line "), "{message}");
+        assert!(line >= 3, "{line}");
     }
 }
