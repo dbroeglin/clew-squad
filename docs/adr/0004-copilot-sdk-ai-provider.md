@@ -98,6 +98,14 @@ Verified from the [SDK README](https://github.com/microsoft/copilot-sdk), [Rust 
 ## Consequences
 
 - No Copilot CLI install is needed. Live AI waits for in-app sign-in (FR-TUTOR-08); M1 runs on authored hints and `FakeProvider`.
+- The Pilot adapter in `clew-ai` is built only with its `copilot` Cargo
+  feature. No app entry point enables it in M1. Its caller supplies the
+  token, private state directory and transport, and remains responsible for
+  the consent gate (#13) and hint policy (#11).
+- Both transports use the pinned bundle. The in-process adapter refuses
+  `COPILOT_CLI_PATH`; the stdio adapter ignores it.
+- Run `cargo test -p clew-ai --features copilot` to exercise the runtime
+  tool allowlist on both transports without issuing an inference request.
 - Preview SDK: expect breaking changes; the provider trait contains them.
 - In-process crash risk mitigated by the configurable transport.
 - Usage counts against each learner's Copilot allowance.
