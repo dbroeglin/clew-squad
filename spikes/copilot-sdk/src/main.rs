@@ -291,6 +291,61 @@ mod tests {
         Ok(())
     }
 
+    /// Captures the `session.create` request the SDK sends for Clew's options, over an
+    /// in-memory transport, and checks the hook gates on the wire.
+    #[tokio::test]
+    async fn session_create_disables_hook_sources() -> Result<()> {
+        use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
+
+        let (client_io, runtime_io) = tokio::io::duplex(1 << 20);
+        let (client_read, client_write) = tokio::io::split(client_io);
+        let (runtime_read, _runtime_write) = tokio::io::split(runtime_io);
+        let cwd = tempfile::tempdir()?;
+        let client = Client::from_streams(
+            ClientMode::Empty,
+            client_read,
+            client_write,
+            cwd.path().to_path_buf(),
+        )?;
+        let options = session_options(cwd.path());
+        let create = tokio::spawn(async move { client.create_session(options).await.map(|_| ()) });
+
+        let mut reader = BufReader::new(runtime_read);
+        let params = tokio::time::timeout(Duration::from_secs(10), async {
+            loop {
+                let mut length = 0;
+                loop {
+                    let mut line = String::new();
+                    reader.read_line(&mut line).await?;
+                    let line = line.trim_end();
+                    if line.is_empty() {
+                        break;
+                    }
+                    if let Some(value) = line.strip_prefix("Content-Length:") {
+                        length = value.trim().parse()?;
+                    }
+                }
+                let mut body = vec![0; length];
+                reader.read_exact(&mut body).await?;
+                let message: Value = serde_json::from_slice(&body)?;
+                if message["method"] == "session.create" {
+                    return Ok::<_, Box<dyn Error>>(message["params"].clone());
+                }
+            }
+        })
+        .await??;
+        create.abort();
+
+        assert_eq!(params["hooks"]["enableHostHooks"], json!(false), "{params}");
+        assert_eq!(
+            params["hooks"]["enableRepositoryHooks"],
+            json!(false),
+            "{params}"
+        );
+        assert_eq!(params["enableConfigDiscovery"], json!(false), "{params}");
+        Ok(())
+    }
+
     fn replay(events: &[(&str, Value)]) -> Result<Option<usize>> {
         let mut reply = Reply::default();
         for (event_type, data) in events {

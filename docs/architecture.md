@@ -139,7 +139,7 @@ The body is Markdown with `$…$` / `$$…$$` math. The format will be specified
 | Learner space (per-device events, plan, overlay) | `<app data>/learner/<profile>/` | server `--data-dir/learner/<profile>/` |
 | App settings | `<app data>/settings.yaml` | server `--data-dir/settings.yaml` |
 | Consent records | `<app data>/learner/<profile>/consent.yaml` ([ADR-0012](adr/0012-learner-data-storage-format.md), [ADR-0014](adr/0014-cloud-ai-consent-gate.md)) | server `--data-dir/learner/<profile>/consent.yaml` |
-| Copilot credentials (pilot) | in-app sign-in token in the OS keychain, passed to the runtime explicitly; the runtime's app-owned `base_directory` holds no credential files | same, for the OS user running the server |
+| Copilot credentials (pilot) | in-app sign-in token in the OS keychain, passed to the runtime explicitly; whether the runtime writes credential files under its app-owned `base_directory` is **UNVERIFIED** (#1) | same, for the OS user running the server |
 | App-managed secrets (later: OAuth tokens, BYOK keys) | OS keychain | server-side secret store |
 | Web session token | — | per-launch, in memory (ADR-0015) |
 | Copilot SDK runtime state | SDK `base_directory` under `<app data>/copilot/` | same under data dir |
@@ -152,7 +152,7 @@ The body is Markdown with `$…$` / `$$…$$` math. The format will be specified
 - `CopilotProvider` will use `copilot-sdk` **2.0.x preview, pinned to an exact version** ([ADR-0004](adr/0004-copilot-sdk-ai-provider.md); [spike](../spikes/copilot-sdk/) pin: `2.0.17-preview.18`):
   - in-process runtime by default; transport configurable, `SpawnedStdio` fallback (crash isolation, macOS signing);
   - M1: no live AI (`FakeProvider`, authored hints only); pilot: in-app GitHub device sign-in, token in the OS keychain passed to the SDK (FR-TUTOR-08); the Copilot CLI login is not reused because Empty mode disables keychain access;
-  - `ClientMode::Empty`, `available_tools` allowlist of our tools only, skills/memory/custom agents off, user/plugin/repository hooks off, app-owned `base_directory` and empty per-session working directory, client telemetry off; tests assert no built-in tools are exposed and a user hook does not run;
+  - `ClientMode::Empty`, `available_tools` allowlist of our tools only, skills/memory/custom agents off, user/plugin/repository hooks off, app-owned `base_directory` and empty per-session working directory, client telemetry off; tests assert no built-in tools are exposed, hook sources are disabled in the session request, and a user hook does not run;
   - Linux builds need OpenSSL 3; no static musl.
 - Hint flow ([ADR-0017](adr/0017-hint-and-solution-policy.md)): authored hints verbatim first (no AI call, offline), then labelled AI hints on request, capped at L4; only authored solutions are revealed.
 - Every AI call passes the consent check and is built from the fields listed in the versioned [AI data inventory](privacy/ai-data-inventory.md); payload tests enforce it ([ADR-0014](adr/0014-cloud-ai-consent-gate.md)).

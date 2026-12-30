@@ -27,6 +27,9 @@ Tests (no inference; both transports unless noted):
 - `user_hooks_do_not_run`: a harmless `sessionStart` hook in
   `$COPILOT_HOME/hooks/` and `settings.json` does not run with Clew's session
   options. Control: the same hook in an explicit hook directory does run.
+- `session_create_disables_hook_sources`: captures the `session.create` request
+  over an in-memory transport and checks `hooks.enableHostHooks`,
+  `hooks.enableRepositoryHooks` and `enableConfigDiscovery` are `false`.
 - Four unit tests: a reply counts as complete only with nonempty streamed
   deltas, a final `assistant.message`, and a `session.idle` that was not aborted.
 

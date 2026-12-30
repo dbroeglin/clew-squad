@@ -31,7 +31,7 @@ Verified from the [SDK README](https://github.com/microsoft/copilot-sdk), [Rust 
   - **M1:** no live AI. Tests and the walking skeleton use `FakeProvider`; learners see authored hints only.
   - **Pilot target:** in-app GitHub device-flow sign-in (FR-TUTOR-08, epic #40). Clew stores the token in the OS keychain and passes it explicitly to the SDK; `ClientMode::Empty` stays. Dominique registers the GitHub OAuth app or GitHub App when this is built. Whether Copilot Free and Student accounts can run SDK inference with such a token is **UNVERIFIED** until a live test.
   - Rejected: reusing the Copilot CLI login (incompatible with Empty mode), `ClientMode::CodingAgent` (host-access tools), opt-in plaintext credential files, and reusing a `gh` login (over-broad token).
-- **Lock the agent down:** use `ClientMode::Empty`; set `available_tools` to an allowlist of our own tools only; disable skills, memory and custom agents; disable user, plugin and repository hooks (`enable_host_hooks = false`, `enable_repository_hooks = false`); give the runtime an app-owned `base_directory` and each session an empty, app-owned working directory; disable client telemetry. Tests assert that no built-in tool is exposed to a tutor session and that a user hook does not run.
+- **Lock the agent down:** use `ClientMode::Empty`; set `available_tools` to an allowlist of our own tools only; disable skills, memory and custom agents; disable user, plugin and repository hooks (`enable_host_hooks = false`, `enable_repository_hooks = false`); give the runtime an app-owned `base_directory` and each session an empty, app-owned working directory; disable client telemetry. Tests assert that no built-in tool is exposed to a tutor session, that the session request disables host and repository hooks, and that a user hook does not run.
 - **Transport is configurable:** in-process by default; `SpawnedStdio` as a fallback selectable by configuration (for crash isolation or if macOS signing blocks in-process loading).
 - Ship the runtime unmodified with its licence file. Linux builds link OpenSSL 3; no static musl.
 - Spike #1 exit criterion: a **signed and notarised macOS build** plus Windows and Linux builds that run a tutor session (a live run needs the pilot sign-in token).
@@ -50,10 +50,16 @@ Verified from the [SDK README](https://github.com/microsoft/copilot-sdk), [Rust 
   plaintext fallback is `config.json` under the CLI state directory. Empty
   mode disables the keychain and uses an app-owned state directory (see
   Context), so neither store is reused. User hooks are read from
-  `$COPILOT_HOME/hooks/*.json`; Empty mode turns off repository hooks but not
-  user or plugin hooks, so Clew must set `enable_host_hooks = false`.
+  `$COPILOT_HOME/hooks/*.json`. Per the SDK, Empty mode turns off repository
+  hooks but not user or plugin hooks (`enable_host_hooks` defaults to `true`),
+  so Clew sets `enable_host_hooks = false`; see the observed hook behaviour below.
   Managed-policy hooks (for example `/etc/github-copilot/policy.d/`) cannot be
   disabled by the app.
+- Whether the runtime writes credential files under the app-owned
+  `base_directory` when given an explicit token is **UNVERIFIED** (the SDK
+  notes Empty mode "falls back to file-based credentials scoped to
+  COPILOT_HOME", crate `src/lib.rs:3430-3431`). Check its contents after the
+  first live token run.
 - Verified on macOS x86_64 (both transports, no inference): the model-facing
   tool inventory is exactly the allowlisted app tool; allowlisting `bash` as
   well exposes it and fails the test; Empty mode refuses a session with no
@@ -65,8 +71,10 @@ Verified from the [SDK README](https://github.com/microsoft/copilot-sdk), [Rust 
 - Hooks: with Clew's session options (Empty mode, config discovery off), a
   user `sessionStart` hook in `$COPILOT_HOME/hooks/` or `settings.json` did not
   run on either transport, even with `enable_host_hooks = true`; the same hook
-  in an explicit hook directory did run. Clew still sets
-  `enable_host_hooks = false`, but its separate effect could not be observed.
+  in an explicit hook directory did run. The flag's separate effect could not
+  be observed, so a test checks it on the wire instead: the captured
+  `session.create` request carries `hooks.enableHostHooks: false` (the test
+  fails if the flag is flipped).
   Plugin hooks are **UNVERIFIED** (none installed). Enabling config discovery
   in Empty mode fails session creation (`extensions.sdkPath is required`).
 - Linux runtime builds require system OpenSSL 3 development files; the

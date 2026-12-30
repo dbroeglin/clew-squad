@@ -11,4 +11,4 @@ publish = false
 copilot-sdk = { version = "=2.0.17-preview.18", features = ["bundled-in-process"] }
 serde_json = "1"
 tempfile = "3"
-tokio = { version = "1", features = ["macros", "rt", "time"] }
+tokio = { version = "1", features = ["io-util", "macros", "rt", "time"] }
