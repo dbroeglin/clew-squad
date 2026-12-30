@@ -22,7 +22,10 @@ For the UI, install [Node.js](https://nodejs.org/) 22.12 or newer and the
 cd ui
 pnpm install
 pnpm build
+pnpm test
 ```
 
-Run `pnpm dev` from `ui/` to preview the Vite scaffold. The Rust apps are stubs;
+`pnpm build` first runs `pnpm check:i18n`, which fails if a UI string is missing
+in English or French ([i18n guidelines](docs/engineering/i18n.md)). Run
+`pnpm dev` from `ui/` to preview the Vite scaffold. The Rust apps are stubs;
 they do not start a desktop window or a web server yet.
