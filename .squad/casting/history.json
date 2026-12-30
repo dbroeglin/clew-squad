@@ -1,6 +1,39 @@
 {
-  "universe_usage_history": [],
-  "assignment_cast_snapshots": {},
-  "transaction_id": "880843d2-4428-4acc-9658-3a55499beb21",
-  "registry_revision": 1
+  "assignment_cast_snapshots": {
+    "initial-cast-r2-2026-12-30T13:43:47.217+01:00": {
+      "created_at": "2026-12-30T13:43:47.217+01:00",
+      "agents": [
+        "kaveh",
+        "chiori",
+        "xilonen",
+        "lisa",
+        "sucrose"
+      ],
+      "universe": "Genshin Impact"
+    },
+    "initial-cast-addition-r3-2026-12-30T13:43:47.217+01:00": {
+      "created_at": "2026-12-30T13:43:47.217+01:00",
+      "agents": [
+        "kaveh",
+        "chiori",
+        "xilonen",
+        "lisa",
+        "sucrose",
+        "chevreuse"
+      ],
+      "universe": "Genshin Impact"
+    }
+  },
+  "universe_usage_history": [
+    {
+      "universe": "Genshin Impact",
+      "used_at": "2026-12-30T13:43:47.217+01:00"
+    },
+    {
+      "universe": "Genshin Impact",
+      "used_at": "2026-12-30T13:43:47.217+01:00"
+    }
+  ],
+  "transaction_id": "e6ae618f-f919-42b9-9daf-556858050c63",
+  "registry_revision": 3
 }

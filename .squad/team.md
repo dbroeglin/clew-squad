@@ -1,6 +1,6 @@
 # Squad Team
 
-> clew-squad
+> A desktop-first tutor and revision planner for French Prépa PT.
 
 ## Coordinator
 
@@ -12,7 +12,16 @@
 
 | Name | Role | Charter | Status |
 |------|------|---------|--------|
-
+| Kaveh | Architect | `.squad/agents/kaveh/charter.md` | ✅ Active |
+| Chiori | Desktop UX Engineer | `.squad/agents/chiori/charter.md` | ✅ Active |
+| Xilonen | Capture Engineer | `.squad/agents/xilonen/charter.md` | ✅ Active |
+| Lisa | Tutoring & Curriculum Engineer | `.squad/agents/lisa/charter.md` | ✅ Active |
+| Sucrose | AI & Evaluation Engineer | `.squad/agents/sucrose/charter.md` | ✅ Active |
+| Chevreuse | Engineering Enablement / SDLC Engineer | `.squad/agents/chevreuse/charter.md` | ✅ Active |
+| Scribe | Decision Merger | `.squad/agents/scribe/charter.md` | 📋 Silent |
+| Ralph | Work Monitor | `.squad/agents/ralph/charter.md` | 🔄 Monitor |
+| Rai | RAI Reviewer | `.squad/agents/rai/charter.md` | 🛡️ RAI |
+| Fact Checker | Devil's Advocate & Verification Agent | `.squad/agents/fact-checker/charter.md` | 🔍 Verifier |
 
 ## Coding Agent
 
@@ -50,4 +59,15 @@
 ## Project Context
 
 - **Project:** clew-squad
+- **Owner:** Dominique Broeglin
 - **Created:** 2026-12-26
+- **Team confirmed:** 2026-12-30T13:43:47.217+01:00
+- **Learners:** Second-year French Prépa PT students after PTSI, studying mathematics, physics, and engineering sciences and preparing for exams.
+- **Product:** Guide students through written exercises with progressive hints; help them plan learning and revision. Accept student- and teacher-supplied materials alongside curated PT exercises.
+- **Stack:** Rust/Tauri and TypeScript, desktop first. Keep the TypeScript UI portable to the web and the learning core reusable with replaceable curriculum and exam content. Microsoft/GitHub certifications and subject-specific capabilities are later extensions, not pilot scope.
+
+### Private Pilot Agreements
+
+- Compare student-triggered snapshots as the baseline with mounted-phone live capture in a small private pilot. Do not select either as the final mode before comparing them.
+- Cloud AI requires explicit consent. Before uploading real student work, request an on-demand privacy and security review covering what is sent, who can access it, retention, and deletion. No continuous upload by default.
+- Recommend a real PT teacher spot-check the curated exercises, solutions, and hints before the pilot.
