@@ -27,22 +27,26 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # docs/architecture.md: Linux builds link against OpenSSL 3.
-      - name: Install OpenSSL 3
+      # docs/architecture.md: Linux builds link against OpenSSL 3. Tauri
+      # (apps/desktop) also needs WebKitGTK and libxdo to compile.
+      - name: Install Linux dependencies (OpenSSL 3, Tauri)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libssl-dev pkg-config
+          sudo apt-get install -y --no-install-recommends \
+            libssl-dev pkg-config libwebkit2gtk-4.1-dev libxdo-dev
           openssl version | grep -E '^OpenSSL 3\.'
 
       - name: Format
         run: cargo fmt --all --check
 
+      # Not --all-features: clew-desktop/custom-protocol embeds ui/dist, which
+      # this job does not build.
       - name: Clippy
-        run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+        run: cargo clippy --workspace --all-targets --features clew-core/typegen --locked -- -D warnings
 
       - name: Test
-        run: cargo test --workspace --all-features --locked
+        run: cargo test --workspace --features clew-core/typegen --locked
 
       - name: Generated DTO drift
         run: cargo run --locked -p clew-core --features typegen --example export_api_types -- --check
