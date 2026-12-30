@@ -43,3 +43,13 @@ pnpm --dir ui test
 
 The [adapter contract](docs/architecture.md#8-contract-tests-and-local-server-hardening)
 describes stream behavior and how each adapter registers the shared suite.
+
+## Continuous integration
+
+[CI](.github/workflows/ci.yml) runs on every pull request on macOS, Windows and
+Linux with Node.js 22.12. It runs `cargo fmt --all --check`,
+`cargo clippy --workspace --all-targets --all-features --locked -- -D warnings`,
+`cargo test`, the DTO `--check` above, and, in `ui/`, `pnpm check:i18n`,
+`pnpm exec tsc --noEmit`, `pnpm build` and `pnpm test`. Run
+`rustup component add rustfmt clippy` once to get the formatter and linter for
+the pinned toolchain.
