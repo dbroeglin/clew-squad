@@ -70,8 +70,12 @@ jobs:
           node-version: ${{ matrix.node }}
 
       # Uses the pnpm version pinned in ui/package.json (packageManager).
+      # The corepack bundled with Node 22.12 cannot verify current npm
+      # registry signatures, so upgrade it first.
       - name: Enable pnpm
-        run: corepack enable
+        run: |
+          npm install --global corepack@latest
+          corepack enable
 
       - name: Install
         run: pnpm install --frozen-lockfile
