@@ -1,3 +1,7 @@
+## Repository Git workflow
+
+Follow the [repository Git workflow](../docs/engineering/git-workflow.md) for all work in this app. The bundled [Squad Git workflow](skills/git-workflow/SKILL.md) describes the upstream npm project's `dev`/`insiders` model and does not apply here.
+
 <!-- squad:copilot-instructions:start -->
 # Copilot Coding Agent — Squad Instructions
 
