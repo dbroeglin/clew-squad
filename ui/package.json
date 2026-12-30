@@ -9,6 +9,7 @@
   },
   "scripts": {
     "dev": "vite",
+    "dev:mock": "vite --mode mock",
     "tauri": "cd ../apps/desktop && tauri",
     "build": "node scripts/check-i18n.mjs && tsc --noEmit && vite build",
     "check:i18n": "node scripts/check-i18n.mjs",

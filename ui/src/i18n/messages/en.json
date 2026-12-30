@@ -1,6 +1,8 @@
 {
   "app.title": "Clew",
   "app.windowTitle": "{appName} — Study workspace",
+  "mock.title": "Sample packs (mock mode)",
+  "mock.loadError": "Could not load the sample packs.",
   "settings.language.label": "Language",
   "settings.language.system": "Follow system ({language})",
   "settings.language.en": "English",
