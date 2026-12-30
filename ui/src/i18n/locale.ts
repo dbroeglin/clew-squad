@@ -23,8 +23,20 @@ export function detectOsLocale(): Locale {
 }
 
 export function readOverride(storage: Pick<Storage, "getItem"> | undefined = safeStorage()): Locale | null {
-  const value = storage?.getItem(OVERRIDE_KEY);
-  return isLocale(value) ? value : null;
+  try {
+    const value = storage?.getItem(OVERRIDE_KEY);
+    return isLocale(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+// The in-memory value is authoritative; storage only persists it across reloads.
+let currentOverride: Locale | null | undefined;
+
+export function getOverride(): Locale | null {
+  if (currentOverride === undefined) currentOverride = readOverride();
+  return currentOverride;
 }
 
 type Listener = () => void;
@@ -32,9 +44,14 @@ const listeners = new Set<Listener>();
 
 /** null clears the override so the UI follows the OS locale again. */
 export function setOverride(locale: Locale | null): void {
-  const storage = safeStorage();
-  if (locale === null) storage?.removeItem(OVERRIDE_KEY);
-  else storage?.setItem(OVERRIDE_KEY, locale);
+  currentOverride = locale;
+  try {
+    const storage = safeStorage();
+    if (locale === null) storage?.removeItem(OVERRIDE_KEY);
+    else storage?.setItem(OVERRIDE_KEY, locale);
+  } catch {
+    // Persistence is best-effort (e.g. storage blocked or quota exceeded).
+  }
   notify();
 }
 

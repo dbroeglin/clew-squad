@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { formatDate, formatNumber } from "../src/i18n/format.ts";
-import { matchLocale, readOverride } from "../src/i18n/locale.ts";
+import { getOverride, matchLocale, readOverride, setOverride } from "../src/i18n/locale.ts";
 
 test("matchLocale picks the first supported language from OS tags", () => {
   assert.equal(matchLocale(["fr-FR", "en-US"]), "fr");
@@ -18,6 +18,14 @@ test("readOverride ignores missing or unsupported stored values", () => {
   assert.equal(readOverride({ getItem: () => "fr" }), "fr");
   assert.equal(readOverride({ getItem: () => "de" }), null);
   assert.equal(readOverride({ getItem: () => null }), null);
+  assert.equal(readOverride({ getItem: () => { throw new Error("blocked"); } }), null);
+});
+
+test("setOverride applies the override even without usable storage", () => {
+  setOverride("fr");
+  assert.equal(getOverride(), "fr");
+  setOverride(null);
+  assert.equal(getOverride(), null);
 });
 
 test("formatting helpers follow the locale", () => {
