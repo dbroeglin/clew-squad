@@ -6,6 +6,18 @@ Follow the [repository Git workflow](../docs/engineering/git-workflow.md) for al
 
 Follow the [requirements workflow](../docs/engineering/requirements-workflow.md). Cross-cutting rules (NFR, privacy, hint policy, pilot) live in [`docs/requirements.md`](../docs/requirements.md); feature requirements (`FR-*`) live in their epic issue. Cite requirement IDs instead of copying text, and update the epic, `docs/requirements.md`, ADR or AI data inventory in the same change when behaviour changes.
 
+## Public GitHub repositories without MFA
+
+The configured GitHub token's account does not have MFA enabled. Organisations that enforce SAML SSO or 2FA, such as `microsoft` and `github`, reject authenticated API requests from it, even for public repositories. `gh api` then fails with HTTP 403 ("Resource protected by organization SAML enforcement"), or with HTTP 404 when a renamed repository redirects into such an organisation.
+
+This project depends only on public repositories. When an authenticated read of a public repository, file, release or API resource fails this way, retry the same read without credentials:
+
+- REST API: `curl -fsSL https://api.github.com/repos/<owner>/<repo>/...` with no `Authorization` header. `-L` follows repository renames.
+- Files: `curl -fsSL https://raw.githubusercontent.com/<owner>/<repo>/<ref>/<path>`.
+- Cloning: `GIT_TERMINAL_PROMPT=0 git -c credential.helper= clone --depth 1 https://github.com/<owner>/<repo>.git`. Git clones of public repositories usually work with credentials too; use this form if they fail.
+
+Unauthenticated access is read-only and limited to 60 REST calls per hour, so use it as a fallback, not by default. Never try to work around MFA, SAML or 2FA for private resources or write operations; report those to the user.
+
 <!-- squad:copilot-instructions:start -->
 # Copilot Coding Agent — Squad Instructions
 
