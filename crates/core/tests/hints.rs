@@ -200,6 +200,28 @@ async fn simulated_ai_hints_follow_the_ladder_capped_at_l4() {
     assert_eq!(history[0]["provenance"], "authored");
     assert_eq!(history[3]["provenance"], "ai");
     assert!(payload.get("learner_message").is_none());
+    let markdown = payload["exercise"]["markdown"].as_str().unwrap();
+    for part in &exercise.parts {
+        assert!(markdown.contains(&format!(
+            "## {}\n\n{}",
+            part.title,
+            part.body.trim_matches('\n')
+        )));
+    }
+}
+
+#[tokio::test]
+async fn a_blank_authored_hint_is_a_typed_error_not_an_empty_chunk() {
+    let pack = sample_pack();
+    let mut exercise = pack.exercise("ex-iterations").unwrap().clone();
+    exercise.solution.as_mut().unwrap().hints[0].body = "\n  \n".into();
+    let service = HintService::offline();
+    for _ in 0..2 {
+        assert_eq!(
+            authored(&service, &exercise).await,
+            error(ApiErrorCode::PackLoadFailed)
+        );
+    }
 }
 
 #[tokio::test]

@@ -66,11 +66,14 @@ impl<P: Provider> HintService<P> {
                         let mut sessions = self.lock();
                         let shown = sessions.entry(key).or_default();
                         let hint = ladder.get(shown.authored);
-                        shown.authored += usize::from(hint.is_some());
-                        hint
+                        // A blank authored body cannot be streamed as a non-empty chunk.
+                        let usable = hint.is_some_and(|hint| !hint.body.trim().is_empty());
+                        shown.authored += usize::from(usable);
+                        hint.map(|hint| (hint, usable))
                     };
                     match hint {
-                        Some(hint) => {
+                        Some((_, false)) => yield error(ApiErrorCode::PackLoadFailed),
+                        Some((hint, true)) => {
                             yield HintEvent::Chunk {
                                 markdown: hint.body.clone(),
                                 level: level(hint.level),
@@ -174,11 +177,19 @@ fn ai_request(
         Some(HintLevel::L2) => HintLevel::L3,
         Some(HintLevel::L3 | HintLevel::L4) => HintLevel::L4,
     };
-    let markdown = std::iter::once(exercise.statement.as_str())
-        .chain(exercise.parts.iter().map(|part| part.body.as_str()))
-        .filter(|text| !text.is_empty())
-        .collect::<Vec<_>>()
-        .join("\n\n");
+    let markdown = std::iter::once(format!(
+        "# {}\n\n{}",
+        exercise.title,
+        exercise.statement.trim_matches('\n')
+    ))
+    .chain(
+        exercise
+            .parts
+            .iter()
+            .map(|part| format!("## {}\n\n{}", part.title, part.body.trim_matches('\n'))),
+    )
+    .collect::<Vec<_>>()
+    .join("\n\n");
     let payload = HintRequest {
         exercise: HintExercise {
             id: id.to_owned(),
