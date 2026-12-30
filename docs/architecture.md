@@ -103,33 +103,32 @@ my-pack/
     skills.yaml             # skill IDs, labels, prerequisite skill IDs
   chapters/
     01-series-entieres/
-      index.md              # chapter front matter (id, title, skills)
+      index.md              # chapter (front matter: id, skills)
       ex-07.md              # exercise
-      ex-07.solution.md     # solution (optional, hidden by default)
-  assets/
+      ex-07.solution.md     # hint ladder and solution (optional, hidden by default)
+  assets/                   # M2 (FR-CONTENT-09), not in format v0
     fig-07.svg
 ```
 
-Exercise front matter sketch:
+This is a sketch; [Course pack format v0](content/pack-format.md) is authoritative.
 
-```yaml
+Exercise sketch (front matter holds only the ID, relations and metadata; the title, parts, hints and solution are Markdown):
+
+```markdown
 ---
 id: ex-series-entieres-07
-title: Rayon de convergence
 skills: [skill-rayon-convergence, skill-regle-dalembert]
 prerequisites: [ex-series-entieres-03]
-difficulty: 2          # 1..5
-estimated_minutes: 20
-license: CC-BY-SA-4.0   # optional, overrides pack license
-hints:
-  - id: hint-1
-    text: "Quelle règle permet de comparer |a_{n+1}/a_n| ?"
-  - id: hint-2
-    text: "Calcule la limite de $\\left|\\frac{a_{n+1}}{a_n}\\right|$."
+difficulty: 2
+minutes: 20
 ---
+# Rayon de convergence
+
+## Question 1 <!-- id=q1 -->
+…
 ```
 
-The body is Markdown with `$…$` / `$$…$$` math. The format will be specified in `docs/pack-format.md` (M1 issue).
+The solution file holds the hint ladder (`### Indice 1 <!-- id=hint-1 level=L1 -->`) and the authored solution, and links back with `exercise: ex-series-entieres-07`. The body is GitHub Markdown with `$…$` / `$$…$$` math. See [Course pack format v0](content/pack-format.md) for the format.
 
 ## 6. Data locations
 
@@ -139,7 +138,7 @@ The body is Markdown with `$…$` / `$$…$$` math. The format will be specified
 | Learner space (per-device events, plan, overlay) | `<app data>/learner/<profile>/` | server `--data-dir/learner/<profile>/` |
 | App settings | `<app data>/settings.yaml` | server `--data-dir/settings.yaml` |
 | Consent records | `<app data>/learner/<profile>/consent.yaml` ([ADR-0012](adr/0012-learner-data-storage-format.md), [ADR-0014](adr/0014-cloud-ai-consent-gate.md)) | server `--data-dir/learner/<profile>/consent.yaml` |
-| Copilot credentials (pilot) | managed by the Copilot runtime from the Copilot CLI login (CLI store and SDK `base_directory`); the app never writes them | same, for the OS user running the server |
+| Copilot credentials (pilot) | in-app sign-in token in the OS keychain, passed to the runtime explicitly; whether the runtime writes credential files under its app-owned `base_directory` is **UNVERIFIED** (#1) | same, for the OS user running the server |
 | App-managed secrets (later: OAuth tokens, BYOK keys) | OS keychain | server-side secret store |
 | Web session token | — | per-launch, in memory (ADR-0015) |
 | Copilot SDK runtime state | SDK `base_directory` under `<app data>/copilot/` | same under data dir |
@@ -149,14 +148,14 @@ The body is Markdown with `$…$` / `$$…$$` math. The format will be specified
 ## 7. AI integration
 
 - `ai::Provider` trait: `hint(request) -> stream`, `chat(request) -> stream`, later `read_capture(image)`. Requests are feature-level (exercise, hint level, policy), not raw prompts from the UI. BYOK (remote and local models) will implement the same trait later.
-- `CopilotProvider` uses `copilot-sdk` **2.0.x preview, pinned to an exact version** ([ADR-0004](adr/0004-copilot-sdk-ai-provider.md)):
+- `CopilotProvider` will use `copilot-sdk` **2.0.x preview, pinned to an exact version** ([ADR-0004](adr/0004-copilot-sdk-ai-provider.md); [spike](../spikes/copilot-sdk/) pin: `2.0.17-preview.18`):
   - in-process runtime by default; transport configurable, `SpawnedStdio` fallback (crash isolation, macOS signing);
-  - signed-in-user mode reusing the learner's Copilot CLI login (pilot);
-  - `ClientMode::Empty`, `available_tools` allowlist of our tools only, skills/memory/custom agents off, empty per-session working directory, client telemetry off; a test asserts no built-in tools are exposed;
+  - M1: no live AI (`FakeProvider`, authored hints only); pilot: in-app GitHub device sign-in, token in the OS keychain passed to the SDK (FR-TUTOR-08); the Copilot CLI login is not reused because Empty mode disables keychain access;
+  - `ClientMode::Empty`, `available_tools` allowlist of our tools only, skills/memory/custom agents off, user/plugin/repository hooks off, app-owned `base_directory` and empty per-session working directory, client telemetry off; tests assert no built-in tools are exposed, hook sources are disabled in the session request, and a user hook does not run;
   - Linux builds need OpenSSL 3; no static musl.
 - Hint flow ([ADR-0017](adr/0017-hint-and-solution-policy.md)): authored hints verbatim first (no AI call, offline), then labelled AI hints on request, capped at L4; only authored solutions are revealed.
 - Every AI call passes the consent check and is built from the fields listed in the versioned [AI data inventory](privacy/ai-data-inventory.md); payload tests enforce it ([ADR-0014](adr/0014-cloud-ai-consent-gate.md)).
-- Open items tracked in spike #1 (BYOK and in-app sign-in: epic #40): `ClientMode::Empty` behaviour, signed/notarised macOS build, model availability.
+- Spike #1 packaging exit criteria remain **UNVERIFIED**: signed and notarised macOS desktop build (deferred pending Apple Developer ID), and Windows and Linux builds that run a hint. GitHub documents Auto-only selection for Copilot Free and Student; actual SDK access, model catalogues and limits are **UNVERIFIED**. Inference with an in-app sign-in token is **UNVERIFIED** until that sign-in exists. In-app sign-in is #9 and BYOK is tracked in epic #40.
 
 ## 8. Contract tests and local server hardening
 

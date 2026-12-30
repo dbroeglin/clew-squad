@@ -13,7 +13,7 @@ The web build must start in M1 and share the core. Multi-user hosting raises aut
 ## Decision
 
 - `apps/server` serves **one learner per instance**, bound to loopback (`127.0.0.1`) **only**; there is no option to listen on another address. Data in `--data-dir`.
-- AI uses the same Copilot CLI login as desktop ([ADR-0004](0004-copilot-sdk-ai-provider.md)) of the OS user running the server.
+- AI uses the same sign-in as desktop ([ADR-0004](0004-copilot-sdk-ai-provider.md)): no live AI in M1; for the pilot, the in-app sign-in token in the OS keychain of the OS user running the server.
 - **Localhost hardening:**
   - Reject requests whose `Host` is not the bound loopback host/port; reject cross-origin `Origin` on all state-changing and streaming routes.
   - A random per-launch session token is printed in the launch URL, exchanged for an `HttpOnly`, `SameSite=Strict` cookie; every API route requires it.
