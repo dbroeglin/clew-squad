@@ -27,8 +27,17 @@ pnpm test
 
 `pnpm build` first runs `pnpm check:i18n`, which fails if a UI string is missing
 in English or French ([i18n guidelines](docs/engineering/i18n.md)). Run
-`pnpm dev` from `ui/` to preview the Vite scaffold. The Rust apps are stubs;
-they do not start a desktop window or a web server yet.
+`pnpm dev` from `ui/` to preview the UI in a regular browser.
+
+To open the same UI in the desktop app (NFR-PORT-01), install the
+[Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS,
+then run `pnpm tauri dev` from `ui/`. Desktop dev binds Vite to `127.0.0.1:1420`
+and uses full-page reloads in place of React Fast Refresh, whose inline script
+would be blocked by the desktop content security policy.
+
+For a Rust-only debug build without the dev server, first run `pnpm build` in
+`ui/`, then run `cargo run -p clew-desktop --features custom-protocol` from the
+repository root. The web server is still a stub.
 
 ## Core API contracts
 

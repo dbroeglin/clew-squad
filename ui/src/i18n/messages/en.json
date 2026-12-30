@@ -1,5 +1,6 @@
 {
   "app.title": "Clew",
+  "app.windowTitle": "{appName} — Study workspace",
   "settings.language.label": "Language",
   "settings.language.system": "Follow system ({language})",
   "settings.language.en": "English",
