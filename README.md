@@ -55,8 +55,12 @@ To open the UI in web mode (FR-WEB-01), run `pnpm build` in `ui/`, then
 `cargo run -p clew-server` from the repository root and open the printed URL.
 The server listens on `127.0.0.1` only (ADR-0015). The URL carries a per-launch
 token that the browser exchanges for a session cookie, so open the URL printed
-by the current run. Until the M1 core service lands, API calls return an
-`internal` error.
+by the current run.
+
+Both apps load the sample pack in `packs/sample-pt` and keep learner data in
+the folders listed in [architecture §6](docs/architecture.md#6-data-locations).
+Set `CLEW_DATA_DIR` (desktop) or pass `--data-dir` (server) to start from an
+empty data folder, and set `CLEW_FAKE_AI` to choose the simulated AI scenario.
 
 ## Core API contracts
 
