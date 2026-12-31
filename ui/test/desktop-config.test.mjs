@@ -60,6 +60,57 @@ test("the simulated AI action is opt-in at build time, independently of mock dat
   }
 });
 
+test("the bootstrap reads packs and exercises through the native or same-origin HTTP adapter", async (t) => {
+  const server = await createServer({ server: { middlewareMode: true, ws: false, watch: null } });
+  try {
+    const { loadCore } = await server.ssrLoadModule("/src/api/bootstrap.ts");
+    const packs = [{ id: "real-pack", exercises: [{ id: "real:exercise" }] }];
+    const exercise = { id: "real:exercise", markdown: "Real content." };
+    const fetch = t.mock.method(globalThis, "fetch", async (path) => {
+      if (path === "/api/packs") return Response.json(packs);
+      if (path === "/api/exercises/real%3Aexercise") return Response.json(exercise);
+      throw new Error(`Unexpected fetch: ${path}`);
+    });
+
+    const web = await loadCore("?tutor=pack-load-failed");
+    assert.equal(web.mock, false);
+    assert.deepEqual(web.courses, packs);
+    assert.deepEqual(await web.api.getExercise("real:exercise"), exercise);
+    assert.deepEqual(fetch.mock.calls.map(({ arguments: [path, { credentials }] }) => [path, credentials]), [
+      ["/api/packs", "same-origin"],
+      ["/api/exercises/real%3Aexercise", "same-origin"],
+    ]);
+
+    const invoke = t.mock.fn(async (command, args) => {
+      if (command === "list_packs") return packs;
+      if (command === "get_exercise" && args?.id === "real:exercise") return exercise;
+      throw new Error(`Unexpected command: ${command}`);
+    });
+    globalThis.isTauri = true;
+    globalThis.window = { __TAURI_INTERNALS__: { invoke } };
+    try {
+      const desktop = await loadCore("");
+      assert.equal(desktop.mock, false);
+      assert.deepEqual(desktop.courses, packs);
+      assert.deepEqual(await desktop.api.getExercise("real:exercise"), exercise);
+      assert.deepEqual(invoke.mock.calls.map(({ arguments: [command, args] }) => [command, args]), [
+        ["list_packs", {}], ["get_exercise", { id: "real:exercise" }],
+      ]);
+      assert.equal(fetch.mock.callCount(), 2);
+    } finally {
+      delete globalThis.isTauri;
+      delete globalThis.window;
+    }
+
+    fetch.mock.mockImplementation(async () => Response.json({ code: "packLoadFailed" }, { status: 500 }));
+    const log = t.mock.method(console, "error", () => {});
+    assert.equal((await loadCore("")).courses, null);
+    assert.deepEqual(log.mock.calls[0].arguments[1], { code: "packLoadFailed" });
+  } finally {
+    await server.close();
+  }
+});
+
 test("the desktop CSP allows connections only to Tauri IPC", () => {
   const connect = config.app.security.csp.split(";").map((directive) => directive.trim().split(/\s+/))
     .find(([name]) => name === "connect-src");
