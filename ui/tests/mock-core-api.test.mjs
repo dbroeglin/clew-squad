@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { createMockCoreApi } from "../src/api/mock/core-api.ts";
 import { contractData, coreApiContract } from "./core-api-contract.ts";
 
-function createFixture(scenario) {
+function createFixture(scenario, consentStorage, inventoryVersion = 3) {
   const { promise: stopped, resolve: stop } = Promise.withResolvers();
   const dispose = new AbortController();
   let started = 0;
@@ -25,7 +25,8 @@ function createFixture(scenario) {
         hints: [],
       },
     ],
-    inventoryVersion: 3,
+    inventoryVersion,
+    consentStorage,
     onHintStarted: () => { started++; },
     async *produceAiHint(exerciseId, language, signal) {
       assert.equal(exerciseId, contractData.aiExercise.id);
@@ -63,6 +64,68 @@ function createFixture(scenario) {
 for (const [name, run] of Object.entries(coreApiContract(createFixture))) {
   test(`mock: ${name}`, { timeout: 1_000 }, run);
 }
+
+test("the mock gate persists only current-version consent and removes it on withdrawal", async () => {
+  const records = new Map();
+  const storage = {
+    getItem: key => records.get(key) ?? null,
+    setItem: (key, value) => records.set(key, value),
+    removeItem: key => records.delete(key),
+  };
+  const reopened = version => createFixture("normal", storage, version).api;
+  const aiRequest = { exerciseId: contractData.aiExercise.id, mode: "ai", replyLanguage: null };
+  const firstFrame = async (api, request) => {
+    for await (const event of api.nextHint(request)) return event;
+    assert.fail("expected a hint frame");
+  };
+  const original = reopened(3);
+  assert.deepEqual(await original.consentStatus(), { granted: false, inventoryVersion: 3 });
+  assert.deepEqual(await firstFrame(original, aiRequest), {
+    kind: "error", error: { code: "consentRequired" },
+  });
+  assert.equal((await firstFrame(original, {
+    ...aiRequest, mode: "authored", exerciseId: contractData.authoredExercise.id,
+  })).provenance, "authored");
+  await original.giveConsent({ inventoryVersion: 3 });
+  const otherWindow = reopened(3);
+  assert.deepEqual(await otherWindow.consentStatus(), { granted: true, inventoryVersion: 3 });
+  assert.equal((await firstFrame(otherWindow, aiRequest)).provenance, "ai");
+
+  const newer = reopened(4);
+  assert.deepEqual(await newer.consentStatus(), { granted: false, inventoryVersion: 4 });
+  await assert.rejects(newer.giveConsent({ inventoryVersion: 3 }), { code: "consentVersionMismatch" });
+  await newer.giveConsent({ inventoryVersion: 4 });
+  assert.deepEqual(await reopened(4).consentStatus(), { granted: true, inventoryVersion: 4 });
+  assert.deepEqual(await firstFrame(otherWindow, aiRequest), {
+    kind: "error", error: { code: "consentRequired" },
+  });
+  const newerWindow = reopened(4);
+  assert.equal((await newerWindow.consentStatus()).granted, true);
+  await newer.withdrawConsent();
+  assert.deepEqual(await firstFrame(newer, aiRequest), {
+    kind: "error", error: { code: "consentRequired" },
+  });
+  assert.deepEqual(await reopened(4).consentStatus(), { granted: false, inventoryVersion: 4 });
+  assert.deepEqual(await firstFrame(newerWindow, aiRequest), {
+    kind: "error", error: { code: "consentRequired" },
+  });
+});
+
+test("withdrawing consent cancels an active simulated AI hint", { timeout: 1_000 }, async () => {
+  const { api, dispose, waitForHintCancellation } = createFixture("stalled");
+  try {
+    await api.giveConsent({ inventoryVersion: 3 });
+    const stream = api.nextHint({
+      exerciseId: contractData.aiExercise.id, mode: "ai", replyLanguage: null,
+    })[Symbol.asyncIterator]();
+    assert.equal((await stream.next()).value.provenance, "ai");
+    await api.withdrawConsent();
+    await waitForHintCancellation();
+    assert.deepEqual((await stream.next()).value, { kind: "cancelled" });
+  } finally {
+    dispose();
+  }
+});
 
 test("aborting between reads closes the mock producer before the next read", {
   timeout: 1_000,

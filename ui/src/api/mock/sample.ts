@@ -1,6 +1,9 @@
 import { createMockCoreApi } from "./core-api";
+import inventoryMarkdown from "../../../../docs/privacy/ai-data-inventory.md?raw";
+import { readInventory } from "../../consent/inventory";
 
 const packId = "fr.prepa.pt.sample";
+export const consentInventory = readInventory(inventoryMarkdown);
 
 export function createSampleCoreApi() {
   return createMockCoreApi({
@@ -16,8 +19,12 @@ Pour $X_{n+1}=AX_n$, exprimer $X_n$ dans une base de vecteurs propres, puis dét
         { level: "l3", markdown: String.raw`Chaque ligne de $A$ a la même somme : calculez $A(1,1,1)^{\mathsf{T}}$. Testez ensuite $(1,-1,0)^{\mathsf{T}}$, puis cherchez un vecteur orthogonal aux deux premiers.` },
       ],
     }],
-    // See docs/privacy/ai-data-inventory.md.
-    inventoryVersion: 3,
+    inventoryVersion: consentInventory.version,
+    consentStorage: {
+      getItem: key => localStorage.getItem(key),
+      setItem: (key, value) => localStorage.setItem(key, value),
+      removeItem: key => localStorage.removeItem(key),
+    },
     async *produceAiHint(_exerciseId, language) {
       const french = language.toLowerCase().split("-")[0] === "fr";
       yield { kind: "chunk", markdown: french ? "Dans la base propre, " : "In the eigenbasis, " };

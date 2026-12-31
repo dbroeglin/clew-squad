@@ -1,0 +1,139 @@
+import { useEffect, useId, useRef, useState } from "react";
+import { FormattedMessage, useIntl } from "react-intl";
+import type { CoreApi } from "../api/core-api";
+import type { ConsentStatus } from "../api/dto.generated";
+import { mockConsentStorageKey } from "../api/mock/core-api";
+import type { readInventory } from "./inventory";
+import styles from "./ConsentSettings.module.css";
+
+export interface ConsentSettingsProps {
+  api: CoreApi;
+  inventory: ReturnType<typeof readInventory>;
+}
+
+export function ConsentSettings({ api, inventory }: ConsentSettingsProps) {
+  const intl = useIntl();
+  const headingId = useId();
+  const statusId = useId();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [status, setStatus] = useState<ConsentStatus>();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<"read" | "grant" | "withdraw">();
+  const [previewed, setPreviewed] = useState(false);
+  const matchesVersion = status?.inventoryVersion === inventory.version;
+  const granted = matchesVersion && status.granted;
+
+  function show() {
+    if (!dialog.current?.open) {
+      dialog.current?.showModal();
+      heading.current?.focus();
+    }
+  }
+
+  useEffect(() => {
+    let active = true;
+    async function readStatus(onboarding: boolean) {
+      try {
+        const current = await api.consentStatus();
+        if (!active) return;
+        setStatus(current);
+        setPreviewed(false);
+        setError(previous => previous === "read" ? undefined : previous);
+        if (onboarding && (!current.granted || current.inventoryVersion !== inventory.version)) show();
+      } catch (failure) {
+        console.error("Could not read mock consent status", failure);
+        if (!active) return;
+        setStatus(undefined);
+        setPreviewed(false);
+        setError("read");
+        if (onboarding) show();
+      }
+    }
+    function onStorage(event: StorageEvent) {
+      if (event.key === mockConsentStorageKey || event.key === null) void readStatus(false);
+    }
+    window.addEventListener("storage", onStorage);
+    void readStatus(true);
+    return () => {
+      active = false;
+      window.removeEventListener("storage", onStorage);
+    };
+  }, [api, inventory.version]);
+
+  async function updateConsent(next: boolean) {
+    setPending(true);
+    setError(undefined);
+    setPreviewed(false);
+    if (!next) setStatus({ inventoryVersion: inventory.version, granted: false });
+    heading.current?.focus();
+    try {
+      setStatus(next
+        ? await api.giveConsent({ inventoryVersion: inventory.version })
+        : await api.withdrawConsent());
+    } catch (failure) {
+      console.error("Could not update mock consent", failure);
+      setError(next ? "grant" : "withdraw");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <>
+      <button ref={trigger} className={styles.button} type="button" aria-haspopup="dialog" onClick={show}>
+        <FormattedMessage id="consent.settings" />
+      </button>
+      <dialog ref={dialog} className={styles.dialog} aria-labelledby={headingId}
+        onClose={() => trigger.current?.focus()}>
+        <h2 id={headingId} ref={heading} tabIndex={-1}><FormattedMessage id="consent.title" /></h2>
+        <p><FormattedMessage id="consent.version" values={{ version: inventory.version }} /></p>
+        <p><strong><FormattedMessage id="consent.simulation" /></strong></p>
+        <p><FormattedMessage id="consent.authored" /></p>
+        <h3><FormattedMessage id="consent.fields" /></h3>
+        <p><FormattedMessage id="consent.explicitAction" /></p>
+        <ul>
+          {inventory.fields.map(({ message, features }) => (
+            <li key={message}>
+              <FormattedMessage id={message} />{" "}
+              <FormattedMessage id="consent.fieldFeatures" values={{
+                features: intl.formatList(features.map(({ message, optional }) => {
+                  const feature = intl.formatMessage({ id: message });
+                  return optional ? intl.formatMessage({ id: "consent.optionalFeature" }, { feature }) : feature;
+                })),
+              }} />
+            </li>
+          ))}
+        </ul>
+        <p><FormattedMessage id="consent.exclusions" /></p>
+        <h3><FormattedMessage id="consent.recipientTitle" /></h3>
+        <p><FormattedMessage id="consent.recipient" /></p>
+        <p><FormattedMessage id="consent.credentials" /></p>
+        <h3><FormattedMessage id="consent.retentionTitle" /></h3>
+        <p><FormattedMessage id="consent.retention" /></p>
+        <p><FormattedMessage id="consent.withdrawal" /></p>
+        <p role="status" id={statusId}>
+          <FormattedMessage id={pending ? "consent.saving" : error === "withdraw" ? "consent.withdrawError" :
+            error ? "consent.error" :
+            !matchesVersion ? "consent.unavailable" : granted ? "consent.granted" : "consent.notGranted"} />
+          {previewed && <> <FormattedMessage id="consent.previewResult" /></>}
+        </p>
+        <div className={styles.actions}>
+          <button type="button" className={styles.button} disabled={pending || !matchesVersion}
+            onClick={() => void updateConsent(!granted && error !== "withdraw")}>
+            <FormattedMessage id={error === "withdraw" ? "consent.retryWithdrawal" :
+              granted ? "consent.withdraw" : "consent.grant"} />
+          </button>
+          <button type="button" className={styles.button} disabled={pending || !granted}
+            aria-describedby={statusId} onClick={() => setPreviewed(true)}>
+            <FormattedMessage id="consent.preview" />
+          </button>
+          <button type="button" className={styles.button} onClick={() => dialog.current?.close()}>
+            <FormattedMessage id="consent.close" />
+          </button>
+        </div>
+      </dialog>
+    </>
+  );
+}

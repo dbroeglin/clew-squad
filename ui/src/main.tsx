@@ -4,14 +4,15 @@ import { useEffect } from "react";
 import { useIntl } from "react-intl";
 import { I18nProvider } from "./i18n/I18nProvider";
 import { AppShell } from "./layout/AppShell";
-import { createSampleCoreApi } from "./api/mock/sample";
+import { consentInventory, createSampleCoreApi } from "./api/mock/sample";
+import type { CoreApi } from "./api/core-api";
 import type { PackSummary } from "./api/dto.generated";
 
 const container = document.getElementById("root");
 if (!container) throw new Error("Missing root element");
 const root = createRoot(container);
 
-function App({ mockPacks }: { mockPacks?: PackSummary[] | null }) {
+function App({ mockApi, mockPacks }: { mockApi?: CoreApi; mockPacks?: PackSummary[] | null }) {
   const intl = useIntl();
   const title = intl.formatMessage(
     { id: "app.windowTitle" },
@@ -21,12 +22,12 @@ function App({ mockPacks }: { mockPacks?: PackSummary[] | null }) {
     document.title = title;
   }, [title]);
 
-  return <AppShell courses={mockPacks} mock={mockPacks !== undefined} />;
+  return <AppShell courses={mockPacks} mock={mockApi && { api: mockApi, inventory: consentInventory }} />;
 }
 
-async function loadMockPacks() {
+async function loadMockPacks(api: CoreApi) {
   try {
-    return await createSampleCoreApi().listPacks();
+    return await api.listPacks();
   } catch (error) {
     console.error("Could not load the mock packs", error);
     return null;
@@ -34,10 +35,13 @@ async function loadMockPacks() {
 }
 
 async function start() {
-  const mockPacks = import.meta.env.MODE === "mock" ? await loadMockPacks() : undefined;
+  const mockApi = import.meta.env.MODE === "mock" || import.meta.env.VITE_CLEW_MOCK === "true"
+    ? createSampleCoreApi()
+    : undefined;
+  const mockPacks = mockApi && await loadMockPacks(mockApi);
   root.render(
     <I18nProvider>
-      <App mockPacks={mockPacks} />
+      <App mockApi={mockApi} mockPacks={mockPacks} />
     </I18nProvider>,
   );
 }
