@@ -5,7 +5,6 @@ pub mod ai;
 pub mod api;
 pub mod cli;
 pub mod security;
-pub mod unavailable;
 
 use std::{io, net::Ipv4Addr, path::Path};
 

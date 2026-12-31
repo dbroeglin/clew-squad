@@ -21,8 +21,13 @@ pub fn handler<R: Runtime>() -> impl Fn(Invoke<R>) -> bool + Send + Sync + 'stat
 
 /// A builder with the core state. Callers add [`handler`] and their setup.
 pub fn builder<R: Runtime>(core: ipc::Core) -> Builder<R> {
+    shell::<R>().manage(core)
+}
+
+/// A builder without the core state, for callers that manage an [`ipc::Core`]
+/// in their setup once app paths are known.
+pub fn shell<R: Runtime>() -> Builder<R> {
     Builder::<R>::new()
-        .manage(core)
         .manage(ipc::HintStreams::default())
         .on_page_load(|webview, payload| {
             // A reloaded page can no longer receive or cancel its old streams.
