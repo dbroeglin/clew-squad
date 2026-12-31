@@ -72,7 +72,6 @@
   margin: 0 0 var(--base-size-12);
 }
 
-/* --clew-pane-tracks comes from PANES in panes.ts. */
 @media (min-width: 48rem) {
   .shell {
     overflow: hidden;
@@ -80,7 +79,7 @@
 
   .panes {
     display: grid;
-    grid-template-columns: var(--clew-pane-tracks);
+    grid-template-columns: clamp(12rem, 22%, 18rem) minmax(0, 1fr) clamp(14rem, 28%, 22rem);
     min-height: 0;
   }
 

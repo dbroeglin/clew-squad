@@ -11,7 +11,7 @@ const container = document.getElementById("root");
 if (!container) throw new Error("Missing root element");
 const root = createRoot(container);
 
-function App({ api, mockPacks }: { api?: CoreApi; mockPacks?: PackSummary[] | null }) {
+function App({ api, mockPacks, simulateAi }: { api?: CoreApi; mockPacks?: PackSummary[] | null; simulateAi: boolean }) {
   const intl = useIntl();
   const title = intl.formatMessage(
     { id: "app.windowTitle" },
@@ -21,7 +21,7 @@ function App({ api, mockPacks }: { api?: CoreApi; mockPacks?: PackSummary[] | nu
     document.title = title;
   }, [title]);
 
-  return <AppShell api={api} courses={mockPacks} mock={mockPacks !== undefined} />;
+  return <AppShell api={api} courses={mockPacks} mock={mockPacks !== undefined} simulateAi={simulateAi} />;
 }
 
 async function loadMockPacks(api: CoreApi) {
@@ -34,11 +34,18 @@ async function loadMockPacks(api: CoreApi) {
 }
 
 async function start() {
-  const api = __CLEW_USE_MOCK__ ? (await import("./api/mock/sample")).createSampleCoreApi() : undefined;
+  let api: CoreApi | undefined;
+  let simulateAi = false;
+  if (__CLEW_USE_MOCK__) {
+    const { createSampleCoreApi, readSampleScenario } = await import("./api/mock/sample");
+    const scenario = readSampleScenario(new URLSearchParams(location.search).get("tutor"));
+    api = await createSampleCoreApi(scenario);
+    simulateAi = scenario !== null;
+  }
   const mockPacks = api ? await loadMockPacks(api) : undefined;
   root.render(
     <I18nProvider>
-      <App api={api} mockPacks={mockPacks} />
+      <App api={api} mockPacks={mockPacks} simulateAi={simulateAi} />
     </I18nProvider>,
   );
 }

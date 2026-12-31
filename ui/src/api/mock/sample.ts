@@ -1,12 +1,44 @@
 import { createMockCoreApi } from "./core-api";
+import type { ApiError } from "../dto.generated";
 import sample from "../../../../packs/sample-pt/chapters/01-reduction/iterations.md?raw";
 
 const packId = "fr.prepa.pt.sample";
 const [, title, markdown] = /^---\r?\n[\s\S]*?\r?\n---\r?\n# ([^\r\n]+)\r?\n([\s\S]*)$/.exec(sample) ?? [];
 if (!title || !markdown) throw new Error("Missing title or body in the sample exercise");
 
-export function createSampleCoreApi() {
-  return createMockCoreApi({
+export function readSampleScenario(value: string | null) {
+  switch (value) {
+    case "reply":
+    case "quota":
+    case "network-loss":
+    case "not-signed-in":
+    case "no-consent":
+    case "pack-load-failed":
+      return value;
+    default:
+      return null;
+  }
+}
+
+function pause(signal: AbortSignal) {
+  return new Promise<void>((resolve) => {
+    if (signal.aborted) {
+      resolve();
+      return;
+    }
+    const timer = setTimeout(finish, 450);
+    function finish() {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", finish);
+      resolve();
+    }
+    signal.addEventListener("abort", finish, { once: true });
+  });
+}
+
+export async function createSampleCoreApi(scenario: ReturnType<typeof readSampleScenario> = null) {
+  let loseNetwork = scenario === "network-loss";
+  const api = createMockCoreApi({
     pack: { id: packId, title: "Exemples de mathématiques en PT", language: "fr" },
     exercises: [{
       id: `${packId}:ex-iterations`,
@@ -20,13 +52,39 @@ export function createSampleCoreApi() {
     }],
     // See docs/privacy/ai-data-inventory.md.
     inventoryVersion: 3,
-    async *produceAiHint(_exerciseId, language) {
+    async *produceAiHint(_exerciseId, language, signal) {
+      if (scenario === "quota" || scenario === "not-signed-in") {
+        yield { kind: "error", error: { code: scenario === "quota" ? "quotaOrEntitlement" : "notSignedIn" } };
+        return;
+      }
       const french = language.toLowerCase().split("-")[0] === "fr";
-      yield { kind: "chunk", markdown: french ? "Dans la base propre, " : "In the eigenbasis, " };
+      yield { kind: "chunk", markdown: french ? "Placez-vous dans la base propre." : "Work in the eigenbasis." };
+      await pause(signal);
+      if (signal.aborted) return;
       yield { kind: "chunk", markdown: french
-        ? "que devient chaque composante lorsque sa valeur propre est élevée à la puissance $n$ ?"
-        : "what happens to each component when its eigenvalue is raised to the power $n$?" };
+        ? "\n\nQue devient une composante quand sa valeur propre est élevée à la puissance $n"
+        : "\n\nWhat happens to a component when its eigenvalue is raised to the power $n" };
+      await pause(signal);
+      if (signal.aborted) return;
+      if (loseNetwork) {
+        loseNetwork = false;
+        yield { kind: "error", error: { code: "networkUnavailable" } };
+        return;
+      }
+      yield { kind: "chunk", markdown: french ? "$ ?" : "$?" };
       yield { kind: "end" };
     },
   });
+  if (scenario === "pack-load-failed") {
+    return {
+      ...api,
+      async listPacks() { throw { code: "packLoadFailed" } satisfies ApiError; },
+    };
+  }
+  // Fixture setup only: the preview never grants real consent.
+  if (scenario && scenario !== "no-consent") {
+    const { inventoryVersion } = await api.consentStatus();
+    await api.giveConsent({ inventoryVersion });
+  }
+  return api;
 }

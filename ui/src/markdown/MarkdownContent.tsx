@@ -2,7 +2,7 @@ import type { Math as DisplayMath } from "mdast-util-math";
 import type { Root } from "mdast";
 import type { Root as HtmlRoot } from "hast";
 import type {} from "remark-parse";
-import type { Plugin } from "unified";
+import type { PluggableList, Plugin } from "unified";
 import type { State, Tokenizer } from "micromark-util-types";
 import Markdown, { type Components } from "react-markdown";
 import { useIntl } from "react-intl";
@@ -91,6 +91,18 @@ const checkMathFences: Plugin<[], Root> = function () {
   };
 };
 
+const announceParagraphs: Plugin<[{ complete: boolean }], Root> = ({ complete }) => (tree, file) => {
+  const markdown = String(file);
+  const paragraphs: Root["children"] = [];
+  visit(tree, "paragraph", (node) => {
+    const end = node.position?.end.offset;
+    if (end !== undefined && (complete || /^[ \t]*\r?\n[ \t]*\r?\n/.test(markdown.slice(end)))) {
+      paragraphs.push(node);
+    }
+  });
+  tree.children = paragraphs;
+};
+
 const prepareMathMl: Plugin<[], HtmlRoot> = () => (tree) => {
   visit(tree, "element", (element) => {
     // KaTeX's parse-error fallback can emit an inline color.
@@ -110,17 +122,21 @@ const prepareMathMl: Plugin<[], HtmlRoot> = () => (tree) => {
   });
 };
 
-export function MarkdownContent({ markdown, headings, streaming = false }: {
+export function MarkdownContent({ markdown, headings, streaming = false, announce }: {
   markdown: string;
   headings?: Pick<Components, "h1" | "h2" | "h3" | "h4" | "h5" | "h6">;
   streaming?: boolean;
+  announce?: "completed-paragraphs" | "finished-reply";
 }) {
   const intl = useIntl();
+  const remarkPlugins: PluggableList = [remarkGfm, remarkMath, checkMathFences];
+  if (streaming) remarkPlugins.push(keepPendingInlineMath);
+  if (announce) remarkPlugins.push([announceParagraphs, { complete: announce === "finished-reply" }]);
   const components: Components = {
     a: ({ node, href, children, ...props }) => {
       // Only parser-generated footnotes may navigate within the current page.
       const backref = node?.properties.dataFootnoteBackref === "";
-      if (href?.startsWith("#") && (backref || node?.properties.dataFootnoteRef === true)) {
+      if (!announce && href?.startsWith("#") && (backref || node?.properties.dataFootnoteRef === true)) {
         return <a {...props} href={href} lang={backref ? intl.locale : undefined}>{children}</a>;
       }
       return children;
@@ -134,7 +150,7 @@ export function MarkdownContent({ markdown, headings, streaming = false }: {
       <Markdown
         skipHtml
         components={components}
-        remarkPlugins={[remarkGfm, remarkMath, checkMathFences, ...(streaming ? [keepPendingInlineMath] : [])]}
+        remarkPlugins={remarkPlugins}
         remarkRehypeOptions={{
           footnoteLabel: intl.formatMessage({ id: "markdown.footnotes" }),
           footnoteLabelProperties: { className: ["sr-only"], lang: intl.locale },

@@ -47,10 +47,13 @@ function ExerciseView({ api, summary }: { api: CoreApi; summary: ExerciseSummary
   );
 }
 
-export function CourseView({ api, course }: { api?: CoreApi; course: PackSummary | undefined }) {
+export function CourseView({ api, course, exercise, onSelect }: {
+  api?: CoreApi;
+  course: PackSummary | undefined;
+  exercise: ExerciseSummary | undefined;
+  onSelect(id: string): void;
+}) {
   const intl = useIntl();
-  const [selectedId, setSelectedId] = useState<string>();
-  const selected = course?.exercises.find((exercise) => exercise.id === selectedId) ?? course?.exercises[0];
 
   if (!course) {
     return <Text as="p" className={styles.muted}>{intl.formatMessage({ id: "course.none" })}</Text>;
@@ -59,22 +62,22 @@ export function CourseView({ api, course }: { api?: CoreApi; course: PackSummary
     <div lang={course.language}>
       <Heading as="h3" variant="medium">{course.title}</Heading>
       <ul className={styles.list}>
-        {course.exercises.map((exercise) => (
-          <li key={exercise.id}>
+        {course.exercises.map((item) => (
+          <li key={item.id}>
             {api ? (
               <Button
                 size="small"
                 variant="invisible"
-                aria-pressed={exercise.id === selected?.id}
-                onClick={() => setSelectedId(exercise.id)}
+                aria-pressed={item.id === exercise?.id}
+                onClick={() => onSelect(item.id)}
               >
-                {exercise.title}
+                {item.title}
               </Button>
-            ) : exercise.title}
+            ) : item.title}
           </li>
         ))}
       </ul>
-      {api && selected && <ExerciseView key={selected.id} api={api} summary={selected} />}
+      {api && exercise && <ExerciseView key={exercise.id} api={api} summary={exercise} />}
     </div>
   );
 }

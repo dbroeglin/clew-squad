@@ -6,3 +6,33 @@
   margin-block: var(--base-size-8) 0;
   padding-inline-start: var(--base-size-20);
 }
+
+.tutor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--base-size-8);
+  overflow-wrap: anywhere;
+}
+
+.tutor > p {
+  margin: 0;
+}
+
+.reply {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: var(--base-size-12);
+  border: var(--borderWidth-thin) solid var(--borderColor-default);
+  border-radius: var(--borderRadius-medium);
+  background-color: var(--bgColor-default);
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
