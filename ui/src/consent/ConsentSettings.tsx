@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { FormattedMessage, useIntl } from "react-intl";
 import type { ConsentStatus } from "../api/dto.generated";
 import { mockConsentStorageKey, type createMockCoreApi } from "../api/mock/core-api";
@@ -31,38 +31,37 @@ export function ConsentSettings({ api, inventory }: ConsentSettingsProps) {
     }
   }
 
+  const readStatus = useCallback((onboarding: boolean, signal?: AbortSignal) =>
+    api.consentStatus().then(current => {
+      if (signal?.aborted) return;
+      setStatus(current);
+      setPreviewed(false);
+      setError(previous => previous === "read" ? undefined : previous);
+      if (onboarding && (!current.granted || current.inventoryVersion !== inventory.version)) show();
+    }, failure => {
+      console.error("Could not read mock consent status", failure);
+      if (signal?.aborted) return;
+      setStatus(undefined);
+      setPreviewed(false);
+      setError("read");
+      if (onboarding) show();
+    }), [api, inventory.version]);
+
   useEffect(() => {
-    let active = true;
-    async function readStatus(onboarding: boolean) {
-      try {
-        const current = await api.consentStatus();
-        if (!active) return;
-        setStatus(current);
-        setPreviewed(false);
-        setError(previous => previous === "read" ? undefined : previous);
-        if (onboarding && (!current.granted || current.inventoryVersion !== inventory.version)) show();
-      } catch (failure) {
-        console.error("Could not read mock consent status", failure);
-        if (!active) return;
-        setStatus(undefined);
-        setPreviewed(false);
-        setError("read");
-        if (onboarding) show();
-      }
-    }
+    const lifetime = new AbortController();
     function onStorage(event: StorageEvent) {
       if (event.key !== mockConsentStorageKey && event.key !== null) return;
       if (event.storageArea !== window.localStorage) return;
       api.observeConsentStorageChange(event.newValue);
-      void readStatus(false);
+      void readStatus(false, lifetime.signal);
     }
     window.addEventListener("storage", onStorage);
-    void readStatus(true);
+    void readStatus(true, lifetime.signal);
     return () => {
-      active = false;
+      lifetime.abort();
       window.removeEventListener("storage", onStorage);
     };
-  }, [api, inventory.version]);
+  }, [api, readStatus]);
 
   async function updateConsent(next: boolean) {
     if (pending || !matchesVersion) return;
@@ -97,7 +96,10 @@ export function ConsentSettings({ api, inventory }: ConsentSettingsProps) {
 
   return (
     <>
-      <button ref={trigger} className={styles.button} type="button" aria-haspopup="dialog" onClick={show}>
+      <button ref={trigger} className={styles.button} type="button" aria-haspopup="dialog" onClick={() => {
+        show();
+        if (error === "read") void readStatus(false);
+      }}>
         <FormattedMessage id="consent.settings" />
       </button>
       <dialog ref={dialog} className={styles.dialog} aria-labelledby={headingId}
