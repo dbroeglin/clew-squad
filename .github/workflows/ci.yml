@@ -3,8 +3,8 @@ name: CI
 # Pull requests run on Linux only to keep feedback fast and cheap. Pushes to
 # main, the nightly schedule and manual runs cover macOS, Windows and Linux.
 # Pull requests have no paths filter: "Checks (ubuntu-24.04)" is a required
-# check, so it must report on every PR. It skips the build when the PR changes
-# only documentation (see the "Detect code changes" step).
+# check, so it must report on every PR. The "changes" job decides whether the
+# PR touches anything besides documentation.
 on:
   pull_request:
   push:
@@ -30,14 +30,14 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  checks:
-    name: Checks (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-24.04"]' || '["ubuntu-24.04","macos-latest","windows-latest"]') }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+  # Pull requests that change only documentation skip the build and the
+  # audit. "Checks (ubuntu-24.04)" still runs and passes because it is required.
+  changes:
+    name: Detect code changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.changes.outputs.code }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -64,10 +64,29 @@ jobs:
             echo "Documentation-only change; skipping the build and checks." >> "$GITHUB_STEP_SUMMARY"
           fi
 
+  checks:
+    needs: changes
+    # Run even if detection failed: a skipped required check counts as passing.
+    if: ${{ !cancelled() }}
+    name: Checks (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-24.04"]' || '["ubuntu-24.04","macos-latest","windows-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - name: Require change detection
+        if: needs.changes.result != 'success'
+        run: exit 1
+
+      - if: needs.changes.outputs.code == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
       # docs/architecture.md: Linux builds link against OpenSSL 3. The rest
       # are the Tauri prerequisites (https://v2.tauri.app/start/prerequisites/).
       - name: Install Linux build dependencies
-        if: steps.changes.outputs.code == 'true' && runner.os == 'Linux'
+        if: needs.changes.outputs.code == 'true' && runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libssl-dev pkg-config libwebkit2gtk-4.1-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev
@@ -75,10 +94,10 @@ jobs:
 
       # Installs the channel and components pinned in rust-toolchain.toml.
       - name: Install Rust toolchain
-        if: steps.changes.outputs.code == 'true'
+        if: needs.changes.outputs.code == 'true'
         run: rustup toolchain install
 
-      - if: steps.changes.outputs.code == 'true'
+      - if: needs.changes.outputs.code == 'true'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           # Shared so copilot-setup-steps can reuse main's cache.
@@ -86,13 +105,13 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # Installs the pnpm version pinned by packageManager in ui/package.json.
-      - if: steps.changes.outputs.code == 'true'
+      - if: needs.changes.outputs.code == 'true'
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: ui/package.json
 
       # The minimum version allowed by ui/package.json engines.
-      - if: steps.changes.outputs.code == 'true'
+      - if: needs.changes.outputs.code == 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22.13'
@@ -102,16 +121,18 @@ jobs:
       # The same gate contributors and agents run locally. Add e2e and
       # desktop bundle/smoke tests to the script so they run here too.
       - name: scripts/check.sh
-        if: steps.changes.outputs.code == 'true' && runner.os != 'Windows'
+        if: needs.changes.outputs.code == 'true' && runner.os != 'Windows'
         run: scripts/check.sh
 
       - name: scripts/check.ps1
-        if: steps.changes.outputs.code == 'true' && runner.os == 'Windows'
+        if: needs.changes.outputs.code == 'true' && runner.os == 'Windows'
         shell: pwsh
         run: scripts/check.ps1
 
   security:
     name: Dependency audit
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
