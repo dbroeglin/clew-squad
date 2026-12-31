@@ -5,8 +5,8 @@ use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
+use time::OffsetDateTime;
 use ulid::Ulid;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -40,10 +40,49 @@ pub enum ProgressEvent {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Event {
     pub id: Ulid,
-    pub timestamp: DateTime<Utc>,
+    #[serde(with = "event_timestamp")]
+    pub timestamp: OffsetDateTime,
     pub device_id: String,
     pub exercise_id: String,
     pub event: ProgressEvent,
+}
+
+mod event_timestamp {
+    use serde::{Deserialize, Deserializer, Serializer, de, ser};
+    use time::{OffsetDateTime, UtcOffset, format_description::well_known::Rfc3339};
+
+    pub fn serialize<S: Serializer>(
+        timestamp: &OffsetDateTime,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        let mut value = timestamp
+            .checked_to_offset(UtcOffset::UTC)
+            .ok_or_else(|| ser::Error::custom("timestamp is outside the UTC range"))?
+            .format(&Rfc3339)
+            .map_err(ser::Error::custom)?;
+        // Legacy chrono output used 0, 3, 6 or 9 fractional digits.
+        if let Some(dot) = value.find('.') {
+            let end = value.len() - 1; // Before the UTC suffix.
+            let digits = end - dot - 1;
+            let padding = (3 - digits % 3) % 3;
+            value.insert_str(end, &"00"[..padding]);
+        }
+        serializer.serialize_str(&value)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<OffsetDateTime, D::Error> {
+        let value = String::deserialize(deserializer)?;
+        // The RFC 3339 parser accepts separators that the old reader rejected.
+        if !matches!(value.as_bytes().get(10), Some(b'T' | b't' | b' ')) {
+            return Err(de::Error::custom("invalid date/time separator"));
+        }
+        OffsetDateTime::parse(&value, &Rfc3339)
+            .map_err(de::Error::custom)?
+            .checked_to_offset(UtcOffset::UTC)
+            .ok_or_else(|| de::Error::custom("timestamp is outside the UTC range"))
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -122,9 +161,10 @@ impl ProgressStore {
         exercise_id: impl Into<String>,
         event: ProgressEvent,
     ) -> io::Result<Event> {
-        let timestamp = DateTime::from(SystemTime::now());
+        let now = SystemTime::now();
+        let timestamp = OffsetDateTime::from(now);
         let record = Event {
-            id: Ulid::from_datetime(timestamp.into()),
+            id: Ulid::from_datetime(now),
             timestamp,
             device_id: self.device_id.clone(),
             exercise_id: exercise_id.into(),
@@ -132,7 +172,11 @@ impl ProgressStore {
         };
         let dir = self.devices_dir().join(&self.device_id).join("events");
         fs::create_dir_all(&dir)?;
-        let path = dir.join(format!("{}.jsonl", timestamp.format("%Y-%m")));
+        let path = dir.join(format!(
+            "{:04}-{:02}.jsonl",
+            timestamp.year(),
+            u8::from(timestamp.month())
+        ));
         let mut file = OpenOptions::new()
             .read(true)
             .append(true)
@@ -202,8 +246,13 @@ fn is_monthly_log(path: &Path) -> bool {
             .file_stem()
             .and_then(OsStr::to_str)
             .is_some_and(|stem| {
-                NaiveDate::parse_from_str(&format!("{stem}-01"), "%Y-%m-%d")
-                    .is_ok_and(|date| date.format("%Y-%m").to_string() == stem)
+                stem.split_once('-').is_some_and(|(year, month)| {
+                    year.len() == 4
+                        && year.bytes().all(|byte| byte.is_ascii_digit())
+                        && month.len() == 2
+                        && month.bytes().all(|byte| byte.is_ascii_digit())
+                        && matches!(month.parse::<u8>(), Ok(1..=12))
+                })
             })
 }
 

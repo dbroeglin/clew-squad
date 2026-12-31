@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { createMockCoreApi } from "../src/api/mock/core-api.ts";
 import { contractData, coreApiContract } from "./core-api-contract.ts";
 
-function createFixture(scenario) {
+function createFixture(scenario, levels = ["l1", "l2"]) {
   const { promise: stopped, resolve: stop } = Promise.withResolvers();
   const dispose = new AbortController();
   let started = 0;
@@ -15,7 +15,7 @@ function createFixture(scenario) {
         title: "Authored exercise",
         hints: contractData.authoredExercise.hints.map((markdown, index) => ({
           markdown,
-          level: index === 0 ? "l1" : "l2",
+          level: levels[index],
         })),
       },
       {
@@ -63,6 +63,28 @@ function createFixture(scenario) {
 for (const [name, run] of Object.entries(coreApiContract(createFixture))) {
   test(`mock: ${name}`, { timeout: 1_000 }, run);
 }
+
+test("authored hints at the same level are shown in ladder order before AI is allowed", async () => {
+  const { api } = createFixture("normal", ["l1", "l1"]);
+  const { id: exerciseId, hints } = contractData.authoredExercise;
+  const request = { exerciseId, mode: "authored", replyLanguage: null };
+  await api.giveConsent({ inventoryVersion: 3 });
+  for (const markdown of hints) {
+    assert.deepEqual(await Array.fromAsync(api.nextHint({ ...request, mode: "ai" })), [
+      { kind: "error", error: { code: "invalidRequest" } },
+    ]);
+    assert.deepEqual(await Array.fromAsync(api.nextHint(request)), [
+      { kind: "chunk", markdown, level: "l1", provenance: "authored" },
+      { kind: "end" },
+    ]);
+    await api.recordProgress({
+      exerciseId, event: { kind: "hintShown", level: "l1", provenance: "authored" },
+    });
+  }
+  assert.deepEqual(await Array.fromAsync(api.nextHint(request)), [
+    { kind: "error", error: { code: "noAuthoredHint" } },
+  ]);
+});
 
 test("aborting between reads closes the mock producer before the next read", {
   timeout: 1_000,

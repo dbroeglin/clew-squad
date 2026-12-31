@@ -40,8 +40,12 @@ in English or French ([i18n guidelines](docs/engineering/i18n.md)). Run
 To open the same UI in the desktop app (NFR-PORT-01), install the
 [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS,
 then run `pnpm tauri dev` from `ui/`. Desktop dev binds Vite to `127.0.0.1:1420`
-and uses full-page reloads in place of React Fast Refresh, whose inline script
-would be blocked by the desktop content security policy.
+and loads CSS as local stylesheets. See [Desktop CSP and styling](docs/architecture.md#desktop-csp-and-styling)
+for the policy, styling rules and console smoke check.
+
+Run `VITE_CLEW_MOCK=true pnpm tauri dev` from `ui/` to preview the sample
+exercise in the desktop app without a backend. The mock opt-in is ignored by
+static and release builds.
 
 For a Rust-only debug build without the dev server, first run `pnpm build` in
 `ui/`, then run `cargo run -p clew-desktop --features custom-protocol` from the
@@ -95,7 +99,7 @@ git config core.hooksPath .githooks
 - [CI](.github/workflows/ci.yml) runs `scripts/check.sh` on Linux for every
   pull request, and on macOS, Windows and Linux for pushes to `main`, nightly
   and on demand. It uses Node.js 22.13, the minimum in `ui/package.json`.
-  Changes that touch only Markdown, `docs/` or `.squad/` skip it. Its
+  Docs-only changes skip CI on pushes to `main`, not on pull requests. Its
   *Dependency audit* job runs `cargo deny check` ([`deny.toml`](deny.toml)) and
   `pnpm audit --audit-level high`.
 - [PR requirements](.github/workflows/pr-requirements.yml) fails unless the PR
@@ -106,5 +110,5 @@ git config core.hooksPath .githooks
 - Dependabot proposes grouped weekly updates for Cargo, `ui/` and GitHub
   Actions.
 
-Checks are not enforced by branch protection; do not merge a PR with failing
-checks ([Git workflow](docs/engineering/git-workflow.md#review-and-checks)).
+GitHub requires the Linux build/test and PR requirements checks to
+pass before merging to `main` ([Git workflow](docs/engineering/git-workflow.md#review-and-checks)).

@@ -3,13 +3,8 @@ name: CI
 # Pull requests run on Linux only to keep feedback fast and cheap. Pushes to
 # main, the nightly schedule and manual runs cover macOS, Windows and Linux.
 on:
+  # Required checks must report even for docs-only pull requests.
   pull_request:
-    paths-ignore:
-      - '**/*.md'
-      - 'docs/**'
-      - '.squad/**'
-      - '.github/agents/**'
-      - '.github/skills/**'
   push:
     branches: [main]
     paths-ignore:
