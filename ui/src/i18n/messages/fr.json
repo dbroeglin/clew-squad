@@ -16,6 +16,8 @@
   "course.none": "Sélectionnez un cours pour voir ses exercices.",
   "exercise.loading": "Chargement de l’exercice…",
   "exercise.loadError": "Impossible de charger l’exercice.",
+  "markdown.footnotes": "Notes de bas de page",
+  "markdown.footnoteBack": "Retour à la référence",
   "tutor.placeholder": "Votre tuteur apparaîtra ici lorsque vous travaillerez sur un exercice.",
   "settings.theme.label": "Thème",
   "settings.theme.auto": "Suivre le système",

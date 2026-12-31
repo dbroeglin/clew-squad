@@ -9,7 +9,7 @@ import styles from "./views.module.css";
 
 const exerciseHeadings: Pick<Components, "h1" | "h2" | "h3" | "h4" | "h5" | "h6"> = {
   h1: ({ children }) => <h5>{children}</h5>,
-  h2: ({ children }) => <h5>{children}</h5>,
+  h2: ({ children, id, className }) => <h5 id={id} className={className}>{children}</h5>,
   h3: ({ children }) => <h6>{children}</h6>,
   h4: ({ children }) => <h6>{children}</h6>,
   h5: ({ children }) => <h6>{children}</h6>,

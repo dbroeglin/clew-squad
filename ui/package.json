@@ -45,6 +45,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.1",
     "mdast-util-math": "^3.0.0",
+    "micromark-util-types": "^2.0.3",
     "remark-parse": "^11.0.0",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.79.0",

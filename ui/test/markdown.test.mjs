@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { IntlProvider } from "react-intl";
 import { createServer } from "vite";
+import en from "../src/i18n/messages/en.json" with { type: "json" };
+import fr from "../src/i18n/messages/fr.json" with { type: "json" };
 
 let server;
 let MarkdownContent;
@@ -19,8 +22,12 @@ before(async () => {
 
 after(async () => { await server?.close(); });
 
-function render(markdown) {
-  return renderToStaticMarkup(createElement(MarkdownContent, { markdown }));
+function render(markdown, { locale = "en", streaming = false } = {}) {
+  return renderToStaticMarkup(createElement(
+    IntlProvider,
+    { locale, messages: locale === "fr" ? fr : en },
+    createElement(MarkdownContent, { markdown, streaming }),
+  ));
 }
 
 test("the sample exercise snapshot contains every formula in reading order", async (t) => {
@@ -34,6 +41,7 @@ test("the sample exercise snapshot contains every formula in reading order", asy
   assert.match(formulas[0], /<mfrac>.*<mtable.*<\/mtable>/);
   assert.equal([...formulas[0].matchAll(/<mtd>/g)].length, 9);
   assert.match(formulas[1], />ℝ<\/mi>/);
+  assert.match(formulas[1], />𝖳<\/mi>/);
   assert.doesNotMatch(html, /aria-hidden|\sstyle=|katex-error|id=q[123]/);
   // The MathML is the accessible output; snapshot it without Vite's CSS identifiers.
   t.assert.snapshot(html.slice(html.indexOf(">") + 1, -"</div>".length));
@@ -68,4 +76,30 @@ test("an incomplete math fence stays plain until the closing delimiter arrives",
   assert.doesNotMatch(render("Incomplete $x"), /<math\b/);
   assert.match(render("Complete $x$"), /<math\b/);
   assert.doesNotMatch(render("```math\n$x$\n```"), /<math\b/);
+});
+
+test("pending inline math preserves punctuation instead of parsing it as Markdown", () => {
+  const markdown = String.raw`Price \$5; code ` + "`$raw`" + " and $x$. Pending $a *b* & c";
+  const pending = render(markdown, { streaming: true });
+  assert.match(pending, /Price \$5; code <code>\$raw<\/code>/);
+  assert.match(pending, /Pending \$a \*b\* &amp; c/);
+  assert.doesNotMatch(pending, /<em>/);
+  assert.equal([...pending.matchAll(/<math\b/g)].length, 1);
+  const complete = render(`${markdown.replace(" & c", " + c")}$`, { streaming: true });
+  assert.equal([...complete.matchAll(/<math\b/g)].length, 2);
+});
+
+test("MathML Core sees styled identifiers while math text remains speakable text", () => {
+  const html = render(String.raw`$\mathcal{F}$, $\mathbf{v}$, $\boldsymbol{\alpha}$, $\mathfrak{C}$ and $\textit{word}$.`);
+  assert.match(html, /<mi mathvariant="normal">ℱ<\/mi>/);
+  assert.match(html, /<mi mathvariant="normal">𝐯<\/mi>/);
+  assert.match(html, /<mi mathvariant="normal">𝜶<\/mi>/);
+  assert.match(html, /<mi mathvariant="normal">ℭ<\/mi>/);
+  assert.match(html, /<mtext mathvariant="italic">word<\/mtext>/);
+});
+
+test("GFM footnotes use the French UI catalogue", () => {
+  const html = render("Texte[^1].\n\n[^1]: Détail.", { locale: "fr" });
+  assert.match(html, /id="footnote-label">Notes de bas de page<\/h2>/);
+  assert.doesNotMatch(html, />Footnotes</);
 });

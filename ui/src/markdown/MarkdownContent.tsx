@@ -3,12 +3,56 @@ import type { Root } from "mdast";
 import type { Root as HtmlRoot } from "hast";
 import type {} from "remark-parse";
 import type { Plugin } from "unified";
+import type { State, Tokenizer } from "micromark-util-types";
 import Markdown, { type Components } from "react-markdown";
+import { useIntl } from "react-intl";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import { visit } from "unist-util-visit";
+import { mathVariantText } from "./mathVariants";
 import styles from "./MarkdownContent.module.css";
+
+declare module "micromark-util-types" {
+  interface TokenTypeMap {
+    pendingInlineMath: "pendingInlineMath";
+  }
+}
+
+const tokenizePendingInlineMath: Tokenizer = (effects, ok) => {
+  const consume: State = (code) => {
+    if (code === null) {
+      effects.exit("pendingInlineMath");
+      return ok(code);
+    }
+    effects.consume(code);
+    return consume;
+  };
+  return (code) => {
+    effects.enter("pendingInlineMath");
+    effects.consume(code);
+    return consume;
+  };
+};
+
+const keepPendingInlineMath: Plugin<[], Root> = function () {
+  const data = this.data();
+  // Only after remark-math fails to find a closing delimiter. Micromark
+  // already handles escaped dollars and dollars inside code spans.
+  (data.micromarkExtensions ??= []).push({
+    text: { 36: { name: "pendingInlineMath", add: "after", tokenize: tokenizePendingInlineMath } },
+  });
+  (data.fromMarkdownExtensions ??= []).push({
+    enter: {
+      pendingInlineMath(token) {
+        this.enter({ type: "text", value: this.sliceSerialize(token) }, token);
+      },
+    },
+    exit: {
+      pendingInlineMath(token) { this.exit(token); },
+    },
+  });
+};
 
 const checkMathFences: Plugin<[], Root> = function () {
   const opened = new WeakSet<DisplayMath>();
@@ -47,26 +91,22 @@ const checkMathFences: Plugin<[], Root> = function () {
   };
 };
 
-const doubleStruckLetters = [..."𝔸𝔹ℂ𝔻𝔼𝔽𝔾ℍ𝕀𝕁𝕂𝕃𝕄ℕ𝕆ℙℚℝ𝕊𝕋𝕌𝕍𝕎𝕏𝕐ℤ"];
-
 const prepareMathMl: Plugin<[], HtmlRoot> = () => (tree) => {
   visit(tree, "element", (element) => {
     // KaTeX's parse-error fallback can emit an inline color.
     delete element.properties.style;
 
-    // Chromium implements MathML Core, which ignores legacy mathvariant
-    // values other than "normal". Preserve the double-struck glyph itself.
-    if (element.properties.mathvariant !== "double-struck") return;
+    // MathML Core ignores legacy mathvariant values other than "normal".
+    if (element.tagName === "mtext") return;
+    const variant = element.properties.mathvariant;
+    if (typeof variant !== "string" || variant === "normal") return;
     for (const child of element.children) {
       if (child.type !== "text") continue;
-      child.value = child.value.replace(/[A-Za-z0-9]/g, (character) => {
-        const code = character.charCodeAt(0);
-        if (code >= 97) return String.fromCodePoint(0x1d552 + code - 97);
-        if (code >= 65) return doubleStruckLetters[code - 65];
-        return String.fromCodePoint(0x1d7d8 + code - 48);
-      });
+      const styled = mathVariantText(child.value, variant);
+      if (styled === undefined) continue;
+      child.value = styled;
+      element.properties.mathvariant = "normal";
     }
-    element.properties.mathvariant = "normal";
   });
 };
 
@@ -77,16 +117,22 @@ const components: Components = {
   img: ({ alt }) => alt,
 };
 
-export function MarkdownContent({ markdown, headings }: {
+export function MarkdownContent({ markdown, headings, streaming = false }: {
   markdown: string;
   headings?: Pick<Components, "h1" | "h2" | "h3" | "h4" | "h5" | "h6">;
+  streaming?: boolean;
 }) {
+  const intl = useIntl();
   return (
     <div className={styles.markdown}>
       <Markdown
         skipHtml
         components={{ ...components, ...headings }}
-        remarkPlugins={[remarkGfm, remarkMath, checkMathFences]}
+        remarkPlugins={[remarkGfm, remarkMath, checkMathFences, ...(streaming ? [keepPendingInlineMath] : [])]}
+        remarkRehypeOptions={{
+          footnoteLabel: intl.formatMessage({ id: "markdown.footnotes" }),
+          footnoteBackLabel: intl.formatMessage({ id: "markdown.footnoteBack" }),
+        }}
         rehypePlugins={[
           [rehypeKatex, { output: "mathml", trust: false, maxSize: 10, maxExpand: 500 }],
           prepareMathMl,

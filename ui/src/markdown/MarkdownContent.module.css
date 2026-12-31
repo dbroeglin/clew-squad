@@ -8,10 +8,20 @@
   font-family: "STIX Two Math", math;
 }
 
-.markdown mi[mathvariant="sans-serif"] {
-  font-family: var(--fontStack-system), sans-serif;
-  font-style: normal;
-  text-transform: none;
+.markdown mtext:is([mathvariant="bold"], [mathvariant="bold-italic"], [mathvariant="bold-sans-serif"], [mathvariant="sans-serif-bold-italic"]) {
+  font-weight: bold;
+}
+
+.markdown mtext:is([mathvariant="italic"], [mathvariant="bold-italic"], [mathvariant="sans-serif-italic"], [mathvariant="sans-serif-bold-italic"]) {
+  font-style: italic;
+}
+
+.markdown mtext:is([mathvariant="sans-serif"], [mathvariant="bold-sans-serif"], [mathvariant="sans-serif-italic"], [mathvariant="sans-serif-bold-italic"]) {
+  font-family: sans-serif;
+}
+
+.markdown mtext[mathvariant="monospace"] {
+  font-family: monospace;
 }
 
 .markdown :global(.katex-error) {
