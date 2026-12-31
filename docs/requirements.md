@@ -97,6 +97,8 @@ These rules bind every feature that shows hints or calls AI (tutor, free questio
 
 The [AI data inventory](privacy/ai-data-inventory.md) is the single source for what is sent to cloud AI, per feature (NFR-PRIV-02, NFR-PRIV-06). Any change to an AI payload changes the inventory in the same PR and bumps the consent version. Consent gate: [ADR-0014](adr/0014-cloud-ai-consent-gate.md).
 
+M1 exercises the `clew-core` consent gate and inventory checks with fake AI hints only (#13). Live AI remains disabled until the applicable retention and deletion terms are recorded (NFR-PRIV-01).
+
 ## 6. Pilot readiness and success
 
 Pilot students are adults on personal devices with a GitHub Copilot subscription. Gates are tracked in #37, measures in #38.
