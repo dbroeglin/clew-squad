@@ -1,0 +1,8 @@
+.muted {
+  color: var(--fgColor-muted);
+}
+
+.list {
+  margin-block: var(--base-size-8) 0;
+  padding-inline-start: var(--base-size-20);
+}
