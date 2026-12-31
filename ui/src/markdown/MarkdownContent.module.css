@@ -1,0 +1,43 @@
+@import "@fontsource/stix-two-math";
+
+.markdown {
+  overflow-wrap: anywhere;
+}
+
+.markdown math {
+  font-family: "STIX Two Math", math;
+}
+
+.markdown mtext:is([mathvariant="bold"], [mathvariant="bold-italic"], [mathvariant="bold-sans-serif"], [mathvariant="sans-serif-bold-italic"]) {
+  font-weight: bold;
+}
+
+.markdown mtext:is([mathvariant="italic"], [mathvariant="bold-italic"], [mathvariant="sans-serif-italic"], [mathvariant="sans-serif-bold-italic"]) {
+  font-style: italic;
+}
+
+.markdown mtext:is([mathvariant="sans-serif"], [mathvariant="bold-sans-serif"], [mathvariant="sans-serif-italic"], [mathvariant="sans-serif-bold-italic"]) {
+  font-family: sans-serif;
+}
+
+.markdown mtext[mathvariant="monospace"] {
+  font-family: monospace;
+}
+
+.markdown :global(.katex-error) {
+  color: var(--fgColor-danger);
+}
+
+.markdown :global(.katex):has(> math[display="block"]) {
+  display: block;
+  margin-block: 1em;
+  overflow-x: auto;
+}
+
+.markdown pre {
+  overflow-x: auto;
+}
+
+.pendingMath {
+  white-space: pre-wrap;
+}

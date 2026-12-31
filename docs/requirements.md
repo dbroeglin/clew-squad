@@ -85,7 +85,7 @@ These rules bind every feature that shows hints or calls AI (tutor, free questio
 | NFR-PRIV-06 | The [AI data inventory](privacy/ai-data-inventory.md) is versioned and is the single source for the consent text. Any change to it bumps the consent version and re-prompts the learner. Payload tests assert each AI request matches it. | #13, #32 |
 | NFR-SEC-01 | The local web server listens on loopback only, checks `Host` and `Origin`, requires a per-launch session token, and runs the Copilot client in `ClientMode::Empty` with only our tools ([ADR-0015](adr/0015-web-mode-self-hosted-single-user.md)). | #15 |
 | NFR-A11Y-01 | Meet Primer's accessibility guidance (WCAG 2.2 AA target): keyboard navigation, focus management, screen reader labels, contrast in both themes. | #7, #27 |
-| NFR-A11Y-02 | Math is accessible (KaTeX MathML output). | #8 |
+| NFR-A11Y-02 | Math is accessible (KaTeX MathML output). | #8, [exercise renderer](architecture.md#exercise-markdown) |
 | NFR-A11Y-03 | Streamed tutor replies are announced through a polite screen-reader live region (announced per completed paragraph, not per token); animations respect `prefers-reduced-motion`; the layout is usable at 200 % zoom. | #7, #12 |
 | NFR-ERR-01 | Learner-facing error states are explicit and recoverable: Copilot quota/entitlement exhausted, not logged in, network lost mid-stream (keep the partial reply, mark it incomplete, offer retry), provider error, pack load/validation failure. Each is covered by tests using the fake provider. | #12 |
 | NFR-OFFLINE-01 | Without network, everything except AI works: browse packs, read exercises, reveal authored hints and solutions, record progress, plan. | #20 (demo step 10) |
