@@ -30,6 +30,18 @@ pub struct HintService<P> {
 struct Shown {
     authored: usize,
     ai: Vec<(String, HintLevel)>,
+    ai_in_flight: bool,
+}
+
+struct AiReservation<'a, P: Provider> {
+    service: &'a HintService<P>,
+    key: &'a str,
+}
+
+impl<P: Provider> Drop for AiReservation<'_, P> {
+    fn drop(&mut self) {
+        self.service.lock().get_mut(self.key).unwrap().ai_in_flight = false;
+    }
 }
 
 impl HintService<FakeProvider> {
@@ -50,6 +62,7 @@ impl<P: Provider> HintService<P> {
     /// `exercise` is the resolved `request.exercise_id`. `consent` is the
     /// caller's current cloud AI consent check (ADR-0014); authored requests
     /// ignore it. A request dropped before its first poll changes nothing.
+    /// An overlapping AI request for the same exercise yields `InvalidRequest`.
     pub fn next_hint<'a>(
         &'a self,
         exercise: &'a Exercise,
@@ -88,12 +101,14 @@ impl<P: Provider> HintService<P> {
                     let prepared = {
                         let mut sessions = self.lock();
                         let shown = sessions.entry(key.clone()).or_default();
-                        if shown.authored < ladder.len() {
+                        if shown.authored < ladder.len() || shown.ai_in_flight {
                             Err(ApiErrorCode::InvalidRequest)
                         } else if !consent {
                             Err(ApiErrorCode::ConsentRequired)
                         } else {
-                            Ok(ai_request(&key, exercise, pack_language, request.reply_language, shown))
+                            let payload = ai_request(&key, exercise, pack_language, request.reply_language, shown);
+                            shown.ai_in_flight = true;
+                            Ok(payload)
                         }
                     };
                     let (hint_level, payload) = match prepared {
@@ -103,39 +118,40 @@ impl<P: Provider> HintService<P> {
                             return;
                         }
                     };
-                    let mut completion = self.provider.complete(payload, CancellationToken::new());
-                    let mut markdown = String::new();
-                    while let Some(event) = completion.next().await {
-                        match event {
-                            CompletionEvent::Delta(delta) if delta.is_empty() => {}
-                            CompletionEvent::Delta(delta) => {
-                                markdown.push_str(&delta);
-                                yield HintEvent::Chunk {
-                                    markdown: delta,
-                                    level: hint_level,
-                                    provenance: crate::dto::HintProvenance::Ai,
-                                };
-                            }
-                            CompletionEvent::End if markdown.is_empty() => {
-                                yield error(ApiErrorCode::ProviderFailed);
-                                return;
-                            }
-                            CompletionEvent::End => {
-                                self.lock().entry(key).or_default().ai.push((markdown, hint_level));
-                                yield HintEvent::End;
-                                return;
-                            }
-                            CompletionEvent::Error(provider_error) => {
-                                yield error(api_code(provider_error));
-                                return;
-                            }
-                            CompletionEvent::Cancelled => {
-                                yield HintEvent::Cancelled;
-                                return;
+                    let reservation = AiReservation { service: self, key: &key };
+                    let terminal = {
+                        let cancel = CancellationToken::new();
+                        let mut completion = self.provider.complete(payload, cancel.clone());
+                        let _cancel_on_drop = cancel.drop_guard();
+                        let mut markdown = String::new();
+                        loop {
+                            match completion.next().await {
+                                Some(CompletionEvent::Delta(delta)) if delta.is_empty() => {}
+                                Some(CompletionEvent::Delta(delta)) => {
+                                    markdown.push_str(&delta);
+                                    yield HintEvent::Chunk {
+                                        markdown: delta,
+                                        level: hint_level,
+                                        provenance: crate::dto::HintProvenance::Ai,
+                                    };
+                                }
+                                Some(CompletionEvent::End) if markdown.is_empty() => {
+                                    break error(ApiErrorCode::ProviderFailed);
+                                }
+                                Some(CompletionEvent::End) => {
+                                    self.lock().get_mut(&key).unwrap().ai.push((markdown, hint_level));
+                                    break HintEvent::End;
+                                }
+                                Some(CompletionEvent::Error(provider_error)) => {
+                                    break error(api_code(provider_error));
+                                }
+                                Some(CompletionEvent::Cancelled) => break HintEvent::Cancelled,
+                                None => break error(ApiErrorCode::TransportFailed),
                             }
                         }
-                    }
-                    yield error(ApiErrorCode::TransportFailed);
+                    };
+                    drop(reservation);
+                    yield terminal;
                 }
             }
         }
