@@ -1,0 +1,113 @@
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  overflow: auto;
+  background-color: var(--bgColor-default);
+  color: var(--fgColor-default);
+}
+
+.skipLink {
+  position: absolute;
+  top: var(--base-size-8);
+  left: var(--base-size-8);
+  z-index: 1;
+  padding: var(--base-size-8) var(--base-size-12);
+  border-radius: var(--borderRadius-medium);
+  background-color: var(--bgColor-default);
+  color: var(--fgColor-accent);
+  transform: translateY(-200%);
+}
+
+.skipLink:focus {
+  transform: none;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--base-size-8) var(--base-size-16);
+  padding: var(--base-size-8) var(--base-size-16);
+  border-bottom: var(--borderWidth-thin) solid var(--borderColor-default);
+  background-color: var(--bgColor-inset);
+}
+
+.title {
+  margin: 0;
+}
+
+.settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--base-size-8) var(--base-size-16);
+  margin-inline-start: auto;
+}
+
+/* Narrow windows and high zoom levels (e.g. 200 %): stack the panes so nothing
+   scrolls sideways. */
+.panes {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
+.pane {
+  padding: var(--base-size-16);
+  border-bottom: var(--borderWidth-thin) solid var(--borderColor-default);
+}
+
+.pane:focus {
+  outline: none;
+}
+
+.pane:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: calc(-1 * var(--focus-outline-width));
+}
+
+.paneTitle {
+  margin: 0 0 var(--base-size-12);
+}
+
+/* --clew-pane-tracks comes from PANES in panes.ts. */
+@media (min-width: 48rem) {
+  .shell {
+    overflow: hidden;
+  }
+
+  .panes {
+    display: grid;
+    grid-template-columns: var(--clew-pane-tracks);
+    min-height: 0;
+  }
+
+  .pane {
+    min-height: 0;
+    overflow: auto;
+    border-bottom: 0;
+    border-inline-end: var(--borderWidth-thin) solid var(--borderColor-default);
+  }
+
+  .pane:last-child {
+    border-inline-end: 0;
+  }
+
+  .pane:not(main) {
+    background-color: var(--bgColor-muted);
+  }
+}
+
+.setting {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--base-size-8);
+}
+
+/* Primer's vertical FormControl top-aligns the label and offsets the input. */
+.setting > * {
+  align-self: center;
+  margin-block: 0;
+}

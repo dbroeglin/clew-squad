@@ -1,10 +1,22 @@
 {
   "app.title": "Clew",
   "app.windowTitle": "{appName} — Study workspace",
-  "mock.title": "Sample packs (mock mode)",
-  "mock.loadError": "Could not load the sample packs.",
   "settings.language.label": "Language",
   "settings.language.system": "Follow system ({language})",
   "settings.language.en": "English",
-  "settings.language.fr": "Français"
+  "settings.language.fr": "Français",
+  "mock.badge": "Mock data",
+  "shell.skipToContent": "Skip to content",
+  "pane.courses.title": "Courses",
+  "pane.course.title": "Course",
+  "pane.tutor.title": "Tutor",
+  "courses.listLabel": "Course list",
+  "courses.empty": "No courses yet.",
+  "courses.loadError": "Could not load the courses.",
+  "course.none": "Select a course to see its exercises.",
+  "tutor.placeholder": "Your tutor will appear here when you work on an exercise.",
+  "settings.theme.label": "Theme",
+  "settings.theme.auto": "Follow system",
+  "settings.theme.light": "Light",
+  "settings.theme.dark": "Dark"
 }
