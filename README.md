@@ -95,7 +95,7 @@ git config core.hooksPath .githooks
 - [CI](.github/workflows/ci.yml) runs `scripts/check.sh` on Linux for every
   pull request, and on macOS, Windows and Linux for pushes to `main`, nightly
   and on demand. It uses Node.js 22.13, the minimum in `ui/package.json`.
-  Changes that touch only Markdown, `docs/` or `.squad/` skip it. Its
+  Docs-only changes skip CI on pushes to `main`, not on pull requests. Its
   *Dependency audit* job runs `cargo deny check` ([`deny.toml`](deny.toml)) and
   `pnpm audit --audit-level high`.
 - [PR requirements](.github/workflows/pr-requirements.yml) fails unless the PR
@@ -106,5 +106,5 @@ git config core.hooksPath .githooks
 - Dependabot proposes grouped weekly updates for Cargo, `ui/` and GitHub
   Actions.
 
-Checks are not enforced by branch protection; do not merge a PR with failing
-checks ([Git workflow](docs/engineering/git-workflow.md#review-and-checks)).
+GitHub requires the Linux build/test and PR requirements checks to
+pass before merging to `main` ([Git workflow](docs/engineering/git-workflow.md#review-and-checks)).
