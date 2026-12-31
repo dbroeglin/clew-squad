@@ -72,7 +72,12 @@ pnpm --dir ui test
 The [adapter contract](docs/architecture.md#8-contract-tests-and-local-server-hardening)
 describes stream behavior and how each adapter registers the shared suite.
 `pnpm test` builds and starts a scripted `clew-server` (`cargo` must be on
-`PATH`) and runs the suite against the HTTP adapter.
+`PATH`) and runs the suite against the HTTP adapter. It also builds the
+`contract_desktop` example, which runs the suite in a hidden desktop window
+against the Tauri adapter, so it needs the Tauri prerequisites (and a display,
+such as `xvfb-run`, on Linux). Set `CLEW_CONTRACT_VISIBLE=1` and run
+`cargo run -p clew-desktop --features contract-tests --example contract_desktop`
+after `pnpm test` to watch the suite and a streamed hint in the window.
 
 ## Validate before you push
 
@@ -99,7 +104,7 @@ git config core.hooksPath .githooks
 - [CI](.github/workflows/ci.yml) runs `scripts/check.sh` on Linux for every
   pull request, and on macOS, Windows and Linux for pushes to `main`, nightly
   and on demand. It uses Node.js 22.13, the minimum in `ui/package.json`.
-  Changes that touch only Markdown, `docs/` or `.squad/` skip it. Its
+  Docs-only changes skip CI on pushes to `main`, not on pull requests. Its
   *Dependency audit* job runs `cargo deny check` ([`deny.toml`](deny.toml)) and
   `pnpm audit --audit-level high`.
 - [PR requirements](.github/workflows/pr-requirements.yml) fails unless the PR
@@ -110,5 +115,5 @@ git config core.hooksPath .githooks
 - Dependabot proposes grouped weekly updates for Cargo, `ui/` and GitHub
   Actions.
 
-Checks are not enforced by branch protection; do not merge a PR with failing
-checks ([Git workflow](docs/engineering/git-workflow.md#review-and-checks)).
+GitHub requires the Linux build/test and PR requirements checks to
+pass before merging to `main` ([Git workflow](docs/engineering/git-workflow.md#review-and-checks)).

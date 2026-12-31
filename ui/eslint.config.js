@@ -9,7 +9,7 @@ const tauriSource = String.raw`[value=/^@tauri-apps\x2f/]`;
 const tauriTemplate = String.raw`TemplateElement[value.cooked=/^@tauri-apps\x2f/]`;
 
 export default defineConfig([
-  globalIgnores(["dist"]),
+  globalIgnores(["dist", "dist-contract"]),
   js.configs.recommended,
   tseslint.configs.recommended,
   reactHooks.configs.flat.recommended,

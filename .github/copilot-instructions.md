@@ -22,6 +22,8 @@ Unauthenticated access is read-only and limited to 60 REST calls per hour, so us
 
 Run `scripts/check.sh --fast` (Windows: `scripts/check.ps1 -Fast`) before each commit and `scripts/check.sh` before opening or updating a PR. It runs the same checks as CI. If it reports that `cargo` is not the pinned toolchain, put rustup's shims first on `PATH`; do not work around it. Record the commands and results in the PR's Validation section.
 
+Before merging, get a Copilot code review and resolve every thread, as described in [Review and checks](../docs/engineering/git-workflow.md#review-and-checks).
+
 <!-- squad:copilot-instructions:start -->
 # Copilot Coding Agent — Squad Instructions
 

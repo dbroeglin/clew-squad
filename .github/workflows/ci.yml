@@ -3,13 +3,8 @@ name: CI
 # Pull requests run on Linux only to keep feedback fast and cheap. Pushes to
 # main, the nightly schedule and manual runs cover macOS, Windows and Linux.
 on:
+  # Required checks must report even for docs-only pull requests.
   pull_request:
-    paths-ignore:
-      - '**/*.md'
-      - 'docs/**'
-      - '.squad/**'
-      - '.github/agents/**'
-      - '.github/skills/**'
   push:
     branches: [main]
     paths-ignore:
@@ -45,12 +40,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # docs/architecture.md: Linux builds link against OpenSSL 3. The rest
-      # are the Tauri prerequisites (https://v2.tauri.app/start/prerequisites/).
+      # are the Tauri prerequisites (https://v2.tauri.app/start/prerequisites/),
+      # plus xvfb, the virtual display for the Tauri adapter's contract test.
       - name: Install Linux build dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libssl-dev pkg-config libwebkit2gtk-4.1-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev
+          sudo apt-get install -y --no-install-recommends libssl-dev pkg-config libwebkit2gtk-4.1-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev xvfb
           openssl version | grep -E '^OpenSSL 3\.'
 
       # Installs the channel and components pinned in rust-toolchain.toml.

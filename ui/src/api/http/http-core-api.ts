@@ -1,26 +1,12 @@
 import type { CoreApi } from "../core-api";
-import type { ApiError, ApiErrorCode, HintEvent, NextHintRequest } from "../dto.generated";
+import type { ApiError, HintEvent, NextHintRequest } from "../dto.generated";
+import { cancelled, errorEvent, isApiError, isHintEvent, transportFailed } from "../wire.ts";
 
 export interface HttpCoreApiOptions {
   /** Server origin; defaults to the page's own origin. */
   baseUrl?: string;
   /** Injected for tests outside a browser; defaults to the global `fetch`. */
   fetch?: typeof fetch;
-}
-
-const transportFailed: ApiError = { code: "transportFailed" };
-const cancelled: HintEvent = { kind: "cancelled" };
-const errorEvent = (error: ApiError): HintEvent => ({ kind: "error", error });
-
-const errorCodes: ReadonlySet<string> = new Set<ApiErrorCode>([
-  "notFound", "invalidRequest", "packLoadFailed", "noAuthoredHint", "consentRequired",
-  "consentVersionMismatch", "notSignedIn", "quotaOrEntitlement", "networkUnavailable",
-  "providerFailed", "transportFailed", "internal",
-]);
-
-function isApiError(value: unknown): value is ApiError {
-  return typeof value === "object" && value !== null && "code" in value &&
-    typeof value.code === "string" && errorCodes.has(value.code);
 }
 
 async function readError(response: Response): Promise<ApiError> {
@@ -31,23 +17,6 @@ async function readError(response: Response): Promise<ApiError> {
     // Not an ApiError body (for example a 401 from the session guard).
   }
   return transportFailed;
-}
-
-function isHintEvent(value: unknown): value is HintEvent {
-  if (typeof value !== "object" || value === null || !("kind" in value)) return false;
-  switch (value.kind) {
-    case "chunk":
-      return "markdown" in value && typeof value.markdown === "string" && value.markdown.length > 0 &&
-        "level" in value && typeof value.level === "string" &&
-        "provenance" in value && typeof value.provenance === "string";
-    case "error":
-      return "error" in value && isApiError(value.error);
-    case "end":
-    case "cancelled":
-      return true;
-    default:
-      return false;
-  }
 }
 
 interface SseFrame {

@@ -15,11 +15,11 @@ concurrency:
 jobs:
   requirement-ids:
     name: Requirement IDs cited
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
       - name: Check the PR description
+        if: github.event.pull_request.user.login != 'dependabot[bot]'
         env:
           BODY: ${{ github.event.pull_request.body }}
         run: |
