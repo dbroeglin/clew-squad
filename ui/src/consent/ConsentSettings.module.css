@@ -12,6 +12,17 @@
   background-color: rgb(0 0 0 / 55%);
 }
 
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: var(--base-size-8);
+}
+
+.header h2 {
+  margin: 0;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -28,7 +39,8 @@
   font: inherit;
 }
 
-.button:disabled {
+.button:disabled,
+.button[aria-disabled="true"] {
   color: var(--fgColor-muted);
 }
 

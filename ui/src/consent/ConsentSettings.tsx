@@ -63,11 +63,11 @@ export function ConsentSettings({ api, inventory }: ConsentSettingsProps) {
   }, [api, inventory.version]);
 
   async function updateConsent(next: boolean) {
+    if (pending || !matchesVersion) return;
     setPending(true);
     setError(undefined);
     setPreviewed(false);
     if (!next) setStatus({ inventoryVersion: inventory.version, granted: false });
-    heading.current?.focus();
     try {
       setStatus(next
         ? await api.giveConsent({ inventoryVersion: inventory.version })
@@ -87,7 +87,12 @@ export function ConsentSettings({ api, inventory }: ConsentSettingsProps) {
       </button>
       <dialog ref={dialog} className={styles.dialog} aria-labelledby={headingId}
         onClose={() => trigger.current?.focus()}>
-        <h2 id={headingId} ref={heading} tabIndex={-1}><FormattedMessage id="consent.title" /></h2>
+        <div className={styles.header}>
+          <h2 id={headingId} ref={heading} tabIndex={-1}><FormattedMessage id="consent.title" /></h2>
+          <button type="button" className={styles.button} onClick={() => dialog.current?.close()}>
+            <FormattedMessage id="consent.close" />
+          </button>
+        </div>
         <p><FormattedMessage id="consent.version" values={{ version: inventory.version }} /></p>
         <p><strong><FormattedMessage id="consent.simulation" /></strong></p>
         <p><FormattedMessage id="consent.authored" /></p>
@@ -120,7 +125,7 @@ export function ConsentSettings({ api, inventory }: ConsentSettingsProps) {
           {previewed && <> <FormattedMessage id="consent.previewResult" /></>}
         </p>
         <div className={styles.actions}>
-          <button type="button" className={styles.button} disabled={pending || !matchesVersion}
+          <button type="button" className={styles.button} disabled={!matchesVersion} aria-disabled={pending || undefined}
             onClick={() => void updateConsent(!granted && error !== "withdraw")}>
             <FormattedMessage id={error === "withdraw" ? "consent.retryWithdrawal" :
               granted ? "consent.withdraw" : "consent.grant"} />
@@ -128,9 +133,6 @@ export function ConsentSettings({ api, inventory }: ConsentSettingsProps) {
           <button type="button" className={styles.button} disabled={pending || !granted}
             aria-describedby={statusId} onClick={() => setPreviewed(true)}>
             <FormattedMessage id="consent.preview" />
-          </button>
-          <button type="button" className={styles.button} onClick={() => dialog.current?.close()}>
-            <FormattedMessage id="consent.close" />
           </button>
         </div>
       </dialog>
