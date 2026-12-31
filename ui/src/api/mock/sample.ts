@@ -1,10 +1,13 @@
 import { createMockCoreApi } from "./core-api";
 import type { ApiError } from "../dto.generated";
+import inventoryMarkdown from "../../../../docs/privacy/ai-data-inventory.md?raw";
+import { readInventory } from "../../consent/inventory";
 import sample from "../../../../packs/sample-pt/chapters/01-reduction/iterations.md?raw";
 
 const packId = "fr.prepa.pt.sample";
 const [, title, markdown] = /^---\r?\n[\s\S]*?\r?\n---\r?\n# ([^\r\n]+)\r?\n([\s\S]*)$/.exec(sample) ?? [];
 if (!title || !markdown) throw new Error("Missing title or body in the sample exercise");
+export const consentInventory = readInventory(inventoryMarkdown);
 
 export function readSampleScenario(value: string | null) {
   switch (value) {
@@ -36,7 +39,7 @@ function pause(signal: AbortSignal) {
   });
 }
 
-export async function createSampleCoreApi(scenario: ReturnType<typeof readSampleScenario> = null) {
+export function createSampleCoreApi(scenario: ReturnType<typeof readSampleScenario> = null) {
   let loseNetwork = scenario === "network-loss";
   const api = createMockCoreApi({
     pack: { id: packId, title: "Exemples de mathématiques en PT", language: "fr" },
@@ -50,8 +53,12 @@ export async function createSampleCoreApi(scenario: ReturnType<typeof readSample
         { level: "l3", markdown: String.raw`Chaque ligne de $A$ a la même somme : calculez $A(1,1,1)^{\mathsf{T}}$. Testez ensuite $(1,-1,0)^{\mathsf{T}}$, puis cherchez un vecteur orthogonal aux deux premiers.` },
       ],
     }],
-    // See docs/privacy/ai-data-inventory.md.
-    inventoryVersion: 3,
+    inventoryVersion: consentInventory.version,
+    consentStorage: typeof window === "undefined" ? undefined : {
+      getItem: key => localStorage.getItem(key),
+      setItem: (key, value) => localStorage.setItem(key, value),
+      removeItem: key => localStorage.removeItem(key),
+    },
     async *produceAiHint(_exerciseId, language, signal) {
       if (scenario === "quota" || scenario === "not-signed-in") {
         yield { kind: "error", error: { code: scenario === "quota" ? "quotaOrEntitlement" : "notSignedIn" } };
@@ -80,11 +87,6 @@ export async function createSampleCoreApi(scenario: ReturnType<typeof readSample
       ...api,
       async listPacks() { throw { code: "packLoadFailed" } satisfies ApiError; },
     };
-  }
-  // Fixture setup only: the preview never grants real consent.
-  if (scenario && scenario !== "no-consent") {
-    const { inventoryVersion } = await api.consentStatus();
-    await api.giveConsent({ inventoryVersion });
   }
   return api;
 }

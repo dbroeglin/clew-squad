@@ -1,0 +1,49 @@
+.dialog {
+  width: min(42rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  padding: var(--base-size-24);
+  color: var(--fgColor-default);
+  background-color: var(--bgColor-default);
+  border: var(--borderWidth-thin) solid var(--borderColor-default);
+  border-radius: var(--borderRadius-medium);
+}
+
+.dialog::backdrop {
+  background-color: rgb(0 0 0 / 55%);
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: var(--base-size-8);
+}
+
+.header h2 {
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--base-size-8);
+}
+
+.button {
+  padding: var(--base-size-4) var(--base-size-12);
+  min-height: 2rem;
+  color: var(--fgColor-default);
+  background-color: var(--bgColor-muted);
+  border: var(--borderWidth-thin) solid var(--borderColor-default);
+  border-radius: var(--borderRadius-medium);
+  font: inherit;
+}
+
+.button:disabled,
+.button[aria-disabled="true"] {
+  color: var(--fgColor-muted);
+}
+
+.button:focus-visible {
+  outline: var(--focus-outline);
+}

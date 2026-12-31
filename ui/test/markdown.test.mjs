@@ -33,7 +33,7 @@ function render(markdown, { locale = "en", streaming = false, contentLanguage, a
 }
 
 test("the sample exercise snapshot contains every formula in reading order", async (t) => {
-  const api = await createSampleCoreApi();
+  const api = createSampleCoreApi();
   const [{ exercises: [{ id }] }] = await api.listPacks();
   const { markdown } = await api.getExercise(id);
   const html = render(markdown);
@@ -68,7 +68,7 @@ test("the tutor preview fixtures reach the intended CoreApi outcomes", async () 
     for await (const event of events) result.push(event);
     return result;
   }
-  const unavailable = await createSampleCoreApi(readSampleScenario("pack-load-failed"));
+  const unavailable = createSampleCoreApi(readSampleScenario("pack-load-failed"));
   await assert.rejects(() => unavailable.listPacks(), { code: "packLoadFailed" });
   for (const [scenario, code] of [
     ["quota", "quotaOrEntitlement"],
@@ -76,7 +76,7 @@ test("the tutor preview fixtures reach the intended CoreApi outcomes", async () 
     ["no-consent", "consentRequired"],
     ["network-loss", "networkUnavailable"],
   ]) {
-    const api = await createSampleCoreApi(readSampleScenario(scenario));
+    const api = createSampleCoreApi(readSampleScenario(scenario));
     const [{ exercises: [{ id: exerciseId }] }] = await api.listPacks();
     const request = { exerciseId, mode: "authored", replyLanguage: "en" };
     for (const level of ["l1", "l2", "l3"]) {
@@ -88,6 +88,11 @@ test("the tutor preview fixtures reach the intended CoreApi outcomes", async () 
     }
     assert.deepEqual(await collect(api.nextHint(request)), [{ kind: "error", error: { code: "noAuthoredHint" } }]);
     const aiRequest = { ...request, mode: "ai" };
+    assert.deepEqual(await collect(api.nextHint(aiRequest)), [{ kind: "error", error: { code: "consentRequired" } }]);
+    if (scenario !== "no-consent") {
+      const { inventoryVersion } = await api.consentStatus();
+      await api.giveConsent({ inventoryVersion });
+    }
     const events = await collect(api.nextHint(aiRequest));
     assert.deepEqual(events.at(-1), { kind: "error", error: { code } });
     if (scenario === "network-loss") {

@@ -36,6 +36,7 @@ function desktopDevStyles(): Plugin {
 
 export default defineConfig(({ command, mode }) => ({
   define: {
+    __CLEW_SIMULATED_AI__: JSON.stringify(loadEnv(mode, root).VITE_CLEW_SIMULATED_AI === "true"),
     __CLEW_USE_MOCK__: JSON.stringify(command === "serve" && (
       mode === "mock" || (mode === "desktop" && loadEnv(mode, root).VITE_CLEW_MOCK === "true")
     )),

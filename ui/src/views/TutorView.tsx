@@ -51,7 +51,7 @@ function ExerciseTutor({ api, exerciseId, language, simulateAi }: {
   const [replies, setReplies] = useState<Reply[]>([]);
   const [busy, setBusy] = useState(false);
   const [exhausted, setExhausted] = useState(false);
-  const [notice, setNotice] = useState<ApiErrorCode>();
+  const [notice, setNotice] = useState<FormatjsIntl.Message["ids"]>();
   const [saveFailed, setSaveFailed] = useState(false);
   const [retryMode, setRetryMode] = useState<HintMode>();
   const pending = useRef<AbortController | null>(null);
@@ -83,7 +83,7 @@ function ExerciseTutor({ api, exerciseId, language, simulateAi }: {
       if (code === "noAuthoredHint") {
         setExhausted(true);
       } else {
-        setNotice(code);
+        setNotice(errorMessages[code] ?? "tutor.failed");
         if (code === "networkUnavailable" || code === "transportFailed") setRetryMode(mode);
       }
     }
@@ -117,7 +117,7 @@ function ExerciseTutor({ api, exerciseId, language, simulateAi }: {
             fail(event.error.code);
             break;
           case "cancelled":
-            fail("transportFailed");
+            setNotice("tutor.cancelled");
             break;
         }
         return;
@@ -162,7 +162,7 @@ function ExerciseTutor({ api, exerciseId, language, simulateAi }: {
       </div>
       {exhausted && <Text as="p" role="status">{intl.formatMessage({ id: "tutor.exhausted" })}</Text>}
       {busy && <Text as="p" className={styles.muted}>{intl.formatMessage({ id: "tutor.loading" })}</Text>}
-      {notice && <p role="alert">{intl.formatMessage({ id: errorMessages[notice] ?? "tutor.failed" })}</p>}
+      {notice && <p role="alert">{intl.formatMessage({ id: notice })}</p>}
       {saveFailed && <p role="alert">{intl.formatMessage({ id: "tutor.saveFailed" })}</p>}
       {simulateAi && exhausted && (
         <Button aria-disabled={busy} onClick={() => void requestHint("ai")}>
