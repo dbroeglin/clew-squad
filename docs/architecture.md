@@ -166,7 +166,9 @@ The solution file holds the hint ladder (`### Indice 1 <!-- id=hint-1 level=L1 -
 
 | Data | Desktop | Web (self-hosted) |
 |---|---|---|
+| Bundled sample pack (read-only) | app resource `packs/sample-pt/` | `--packs-dir` (default `packs/` in the checkout) |
 | Installed packs | `<app data>/packs/<pack-id>/` (or a user-chosen folder) | server `--data-dir/packs/` |
+| Device ID (machine-local, never synced) | `<app data>/device-id` | server `--data-dir/device-id` |
 | Learner space (per-device events, plan, overlay) | `<app data>/learner/<profile>/` | server `--data-dir/learner/<profile>/` |
 | App settings | `<app data>/settings.yaml` | server `--data-dir/settings.yaml` |
 | Consent records | `<app data>/learner/<profile>/consent.yaml` ([ADR-0012](adr/0012-learner-data-storage-format.md), [ADR-0014](adr/0014-cloud-ai-consent-gate.md)) | server `--data-dir/learner/<profile>/consent.yaml` |
@@ -176,6 +178,15 @@ The solution file holds the hint ladder (`### Indice 1 <!-- id=hint-1 level=L1 -
 | Copilot SDK runtime state | SDK `base_directory` under `<app data>/copilot/` | same under data dir |
 
 `<app data>` is Tauri's per-OS app data directory (e.g. `~/Library/Application Support/<bundle-id>/` on macOS). Learner space layout follows [ADR-0012](adr/0012-learner-data-storage-format.md) (per-device event files) so it can later be a private git repository. One OS user account per student; shared computers are not supported (NFR-DEVICE-01).
+
+M1 composition (#71): both shells run `clew_core::local::LocalCore`, which composes the pack loader, the progress event log, the consent gate and the hint service.
+
+- **Data folder:** `<app data>` can be overridden with the `CLEW_DATA_DIR` environment variable, for example for a clean first-run demo. `--data-dir` is optional and defaults to `io.github.dbroeglin.clew/server/` in the OS per-user data folder. The desktop and the server never share a device log.
+- **Profile:** one process serves one learner profile, `default` (NFR-DEVICE-01, ADR-0015). Every browser tab of a server shares its consent and hint-ladder state.
+- **Device ID:** a ULID created on first launch. It is kept outside the learner space so syncing the learner space (FR-LEARNER-05) never copies it to another device.
+- **Packs:** packs are loaded at startup from each subfolder of the pack folders, bundled or `--packs-dir` first. A pack that fails to load, or repeats an earlier pack ID, is reported on stderr and skipped; `list_packs` returns `packLoadFailed` only if every pack found failed (NFR-ERR-01).
+- **Hints and progress:** the authored ladder position is kept in memory, so a restart begins the ladder again at L1. The UI records `opened`, `hintShown` and `completed` events, and the core derives `completed` from the event log.
+- **Simulated AI:** M1 constructs `FakeProvider` only. `CLEW_FAKE_AI` selects its scenario at startup: `complete` (default), `network-loss`, `partial`, `quota` or `slow`. AI requests go through the consent gate, which builds the inventory payload; withdrawing consent cancels a running request (ADR-0014).
 
 ## 7. AI integration
 

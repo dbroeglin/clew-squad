@@ -10,6 +10,7 @@ use clew_ai::{
     CancellationToken, CompletionStream, FakeProvider, HintExercise, HintRequest, PriorHint,
     Provider,
 };
+use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
 
 use crate::dto::{ApiError, ApiErrorCode, ConsentStatus, Exercise, GiveConsentRequest, HintLevel};
@@ -162,7 +163,9 @@ impl ConsentGate {
         self.dispatch_hint(provider, input)
     }
 
-    fn dispatch_hint(
+    /// The only AI dispatch path: checks the current grant and builds the
+    /// payload. Withdrawal or dropping the returned stream cancels the request.
+    pub(crate) fn dispatch_hint(
         &self,
         provider: &dyn Provider,
         input: HintInput<'_>,
@@ -170,10 +173,20 @@ impl ConsentGate {
         let grant = self.grant().map_err(|_| ApiError {
             code: ApiErrorCode::Internal,
         })?;
-        let cancel = grant.as_ref().ok_or(ApiError {
-            code: ApiErrorCode::ConsentRequired,
-        })?;
-        Ok(provider.complete(input.into_request(), cancel.child_token()))
+        let cancel = grant
+            .as_ref()
+            .ok_or(ApiError {
+                code: ApiErrorCode::ConsentRequired,
+            })?
+            .child_token();
+        let mut completion = provider.complete(input.into_request(), cancel.clone());
+        let cancel_on_drop = cancel.drop_guard();
+        Ok(Box::pin(async_stream::stream! {
+            let _cancel_on_drop = cancel_on_drop;
+            while let Some(event) = completion.next().await {
+                yield event;
+            }
+        }))
     }
 }
 
