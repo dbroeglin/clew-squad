@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Opt-in: git config core.hooksPath .githooks
+# Runs the checks relevant to your changes. Skip once with: git push --no-verify
+exec "$(git rev-parse --show-toplevel)/scripts/check.sh" --fast
