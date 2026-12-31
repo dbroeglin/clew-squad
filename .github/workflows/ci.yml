@@ -83,6 +83,15 @@ jobs:
           node "$prefix/node_modules/corepack/dist/corepack.js" enable --install-directory "$prefix/bin" pnpm
           echo "$prefix/bin" >> "$GITHUB_PATH"
 
+      # The Tauri adapter's contract test builds the desktop shell and opens
+      # it in a virtual display.
+      - name: Install Linux dependencies (Tauri, virtual display)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libssl-dev pkg-config libwebkit2gtk-4.1-dev libxdo-dev xvfb
+
       - name: Show pnpm version
         run: pnpm --version
 
@@ -102,4 +111,4 @@ jobs:
         run: pnpm build
 
       - name: Test (includes the adapter contract suite)
-        run: pnpm test
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}pnpm test

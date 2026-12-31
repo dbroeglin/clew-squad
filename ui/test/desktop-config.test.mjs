@@ -23,6 +23,30 @@ test("the built desktop app allows only local scripts", () => {
   assertLocalScriptsOnly(config.app.security.csp);
 });
 
+test("the desktop CSP allows connections only to Tauri IPC", () => {
+  const connect = config.app.security.csp.split(";").map((directive) => directive.trim().split(/\s+/))
+    .find(([name]) => name === "connect-src");
+  assert.deepEqual(connect?.slice(1), ["ipc:", "http://ipc.localhost"]);
+});
+
+test("the contract test app runs under the production CSP", async () => {
+  const contract = JSON.parse(await readFile(
+    new URL("../../apps/desktop/examples/contract_desktop/tauri.conf.json", import.meta.url), "utf8"));
+  assert.equal(contract.app.security.csp, config.app.security.csp);
+  assert.equal(contract.app.security.devCsp, undefined);
+});
+
+test("the main window may call only the CoreApi commands", async () => {
+  const capability = JSON.parse(await readFile(new URL("../../apps/desktop/capabilities/core-api.json", import.meta.url), "utf8"));
+  assert.deepEqual(capability.windows, ["main"]);
+  assert.equal(capability.local, true);
+  assert.equal(capability.remote, undefined);
+  assert.deepEqual(capability.permissions, [
+    "list-packs", "get-exercise", "next-hint", "cancel-hint",
+    "record-progress", "consent-status", "give-consent", "withdraw-consent",
+  ].map((command) => `allow-${command}`));
+});
+
 test("Vite sends the desktop CSP when serving the dev webview", async () => {
   const server = await createServer({
     mode: "desktop",

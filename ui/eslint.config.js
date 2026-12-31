@@ -9,7 +9,7 @@ const tauriSource = String.raw`[value=/^@tauri-apps\x2f/]`;
 const tauriTemplate = String.raw`TemplateElement[value.cooked=/^@tauri-apps\x2f/]`;
 
 export default defineConfig([
-  globalIgnores(["dist"]),
+  globalIgnores(["dist", "dist-contract"]),
   js.configs.recommended,
   tseslint.configs.recommended,
   reactHooks.configs.flat.recommended,
@@ -22,7 +22,8 @@ export default defineConfig([
     languageOptions: { globals: globals.node },
   },
   {
-    ignores: ["src/api/tauri/**"],
+    // The adapter and its tests.
+    ignores: ["src/api/tauri/**", "tests/tauri/**", "tests/tauri-adapter.test.mjs"],
     rules: {
       "no-restricted-imports": ["error", {
         patterns: [{ group: ["@tauri-apps/*"], message: tauriBoundary }],

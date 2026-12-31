@@ -68,7 +68,12 @@ pnpm --dir ui test
 The [adapter contract](docs/architecture.md#8-contract-tests-and-local-server-hardening)
 describes stream behavior and how each adapter registers the shared suite.
 `pnpm test` builds and starts a scripted `clew-server` (`cargo` must be on
-`PATH`) and runs the suite against the HTTP adapter.
+`PATH`) and runs the suite against the HTTP adapter. It also builds the
+`contract_desktop` example, which runs the suite in a hidden desktop window
+against the Tauri adapter, so it needs the Tauri prerequisites (and a display,
+such as `xvfb-run`, on Linux). Set `CLEW_CONTRACT_VISIBLE=1` and run
+`cargo run -p clew-desktop --features contract-tests --example contract_desktop`
+after `pnpm test` to watch the suite and a streamed hint in the window.
 
 ## Continuous integration
 
