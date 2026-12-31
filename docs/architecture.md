@@ -61,6 +61,39 @@ flowchart LR
   Copilot -.-> Cloud(("GitHub Copilot<br/>models"))
 ```
 
+### Desktop CSP and styling
+
+The desktop webview uses [`csp` in packaged builds and `devCsp` in development](../apps/desktop/tauri.conf.json).
+
+| Directive | Production and development |
+|---|---|
+| `default-src 'none'` | Denies resource types without an explicit allowlist. |
+| `script-src 'self'` | Allows same-origin scripts; no general inline scripts or `eval`. |
+| `style-src 'self'` | Allows same-origin stylesheets, not inline styles, injected `<style>` tags or remote stylesheets. |
+| `img-src 'self'` | Allows same-origin images only. |
+| `font-src 'self'` | Allows bundled fonts, including STIX Two Math; no remote fonts. |
+| `base-uri 'none'` | Disallows changing the document base URL with a `<base>` element. |
+| `form-action 'none'` | Disallows form submissions. |
+| `connect-src` | Desktop dev adds `'self'` and `ws://127.0.0.1:1420` for same-origin requests and Vite's reload socket. Production falls back to `default-src 'none'`. |
+
+Vite normally injects imported CSS as `<style>` tags, which `style-src 'self'`
+blocks. The desktop dev-only adapter in [`vite.config.ts`](../ui/vite.config.ts)
+keeps CSS module exports and loads the CSS as same-origin stylesheet links
+instead. Static builds do not use the adapter: default and desktop-mode
+builds of the same revision produce byte-identical assets. Desktop dev also
+disables React Fast Refresh because its inline bootstrap script is blocked.
+The browser-only `pnpm dev:mock` keeps Fast Refresh.
+
+Use CSS modules or stylesheet imports. Do not add inline `style=` attributes,
+CSS-in-JS, or runtime `<style>` injection: the desktop policies do not allow
+them. Primer's live-region component is a known case to handle for the tutor
+pane (#12): it uses an inline style. Keep its accessibility behavior and
+move the styling into a stylesheet rather than relaxing the policy.
+
+To check a UI change, run `VITE_CLEW_MOCK=true pnpm tauri dev` from `ui/`,
+open the webview developer console, and check for CSP violations while using
+the sample exercise.
+
 ## 3. Repository layout (proposal)
 
 ```text
@@ -156,6 +189,14 @@ The solution file holds the hint ladder (`### Indice 1 <!-- id=hint-1 level=L1 -
 - Hint flow ([ADR-0017](adr/0017-hint-and-solution-policy.md)): authored hints verbatim first (no AI call, offline), then labelled AI hints on request, capped at L4; only authored solutions are revealed.
 - Every AI call passes the consent check and is built from the fields listed in the versioned [AI data inventory](privacy/ai-data-inventory.md); payload tests enforce it ([ADR-0014](adr/0014-cloud-ai-consent-gate.md)).
 - Spike #1 packaging exit criteria remain **UNVERIFIED**: signed and notarised macOS desktop build (deferred pending Apple Developer ID), and Windows and Linux builds that run a hint. GitHub documents Auto-only selection for Copilot Free and Student; actual SDK access, model catalogues and limits are **UNVERIFIED**. Inference with an in-app sign-in token is **UNVERIFIED** until that sign-in exists. In-app sign-in is #9 and BYOK is tracked in epic #40.
+
+### Exercise Markdown
+
+The shared renderer parses GitHub Flavored Markdown, drops raw HTML (including
+pack annotations), and renders only closed math delimiters with KaTeX. It uses
+visible MathML rather than KaTeX's HTML layout so the same structure is available
+to the browser and assistive technology (FR-CONTENT-02, FR-TUTOR-11, NFR-A11Y-02).
+STIX Two Math is bundled locally under the [desktop CSP](#desktop-csp-and-styling).
 
 ## 8. Contract tests and local server hardening
 

@@ -2,6 +2,7 @@ import { BaseStyles, Heading, Label } from "@primer/react";
 import { ThemeProvider } from "@primer/react/next";
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useIntl } from "react-intl";
+import type { CoreApi } from "../api/core-api";
 import type { PackSummary } from "../api/dto.generated";
 import { LanguageSelect } from "../LanguageSelect";
 import { useColorMode } from "../theme/colorMode";
@@ -22,12 +23,13 @@ const VIEW_TITLES = {
 const gridTracks = { "--clew-pane-tracks": PANES.map((pane) => pane.track).join(" ") } as CSSProperties;
 
 export interface AppShellProps {
+  api?: CoreApi;
   /** `undefined`: no data source yet; `null`: the courses failed to load. */
   courses: PackSummary[] | null | undefined;
   mock?: ConsentSettingsProps;
 }
 
-export function AppShell({ courses, mock }: AppShellProps) {
+export function AppShell({ api, courses, mock }: AppShellProps) {
   const intl = useIntl();
   const colorMode = useColorMode();
   const [selectedId, setSelectedId] = useState<string>();
@@ -52,7 +54,7 @@ export function AppShell({ courses, mock }: AppShellProps) {
 
   const views: Record<ViewId, ReactNode> = {
     courses: <CoursesView courses={courses} selectedId={selected?.id} onSelect={setSelectedId} />,
-    course: <CourseView course={selected} />,
+    course: <CourseView key={selected?.id} api={api} course={selected} />,
     tutor: <TutorView />,
   };
 

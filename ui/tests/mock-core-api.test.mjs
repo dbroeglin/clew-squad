@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { createMockCoreApi } from "../src/api/mock/core-api.ts";
 import { contractData, coreApiContract } from "./core-api-contract.ts";
 
-function createFixture(scenario, consentStorage, inventoryVersion = 3) {
+function createFixture(scenario, { levels = ["l1", "l2"], consentStorage, inventoryVersion = 3 } = {}) {
   const { promise: stopped, resolve: stop } = Promise.withResolvers();
   const dispose = new AbortController();
   let started = 0;
@@ -15,7 +15,7 @@ function createFixture(scenario, consentStorage, inventoryVersion = 3) {
         title: "Authored exercise",
         hints: contractData.authoredExercise.hints.map((markdown, index) => ({
           markdown,
-          level: index === 0 ? "l1" : "l2",
+          level: levels[index],
         })),
       },
       {
@@ -72,7 +72,7 @@ test("the mock gate persists only current-version consent and removes it on with
     setItem: (key, value) => records.set(key, value),
     removeItem: key => records.delete(key),
   };
-  const reopened = version => createFixture("normal", storage, version).api;
+  const reopened = inventoryVersion => createFixture("normal", { consentStorage: storage, inventoryVersion }).api;
   const aiRequest = { exerciseId: contractData.aiExercise.id, mode: "ai", replyLanguage: null };
   const firstFrame = async (api, request) => {
     for await (const event of api.nextHint(request)) return event;
@@ -125,6 +125,28 @@ test("withdrawing consent cancels an active simulated AI hint", { timeout: 1_000
   } finally {
     dispose();
   }
+});
+
+test("authored hints at the same level are shown in ladder order before AI is allowed", async () => {
+  const { api } = createFixture("normal", { levels: ["l1", "l1"] });
+  const { id: exerciseId, hints } = contractData.authoredExercise;
+  const request = { exerciseId, mode: "authored", replyLanguage: null };
+  await api.giveConsent({ inventoryVersion: 3 });
+  for (const markdown of hints) {
+    assert.deepEqual(await Array.fromAsync(api.nextHint({ ...request, mode: "ai" })), [
+      { kind: "error", error: { code: "invalidRequest" } },
+    ]);
+    assert.deepEqual(await Array.fromAsync(api.nextHint(request)), [
+      { kind: "chunk", markdown, level: "l1", provenance: "authored" },
+      { kind: "end" },
+    ]);
+    await api.recordProgress({
+      exerciseId, event: { kind: "hintShown", level: "l1", provenance: "authored" },
+    });
+  }
+  assert.deepEqual(await Array.fromAsync(api.nextHint(request)), [
+    { kind: "error", error: { code: "noAuthoredHint" } },
+  ]);
 });
 
 test("aborting between reads closes the mock producer before the next read", {
