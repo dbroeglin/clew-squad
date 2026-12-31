@@ -17,7 +17,7 @@ flowchart LR
   subgraph UI["ui/ (React + Primer React)"]
     Shell["Three-pane shell<br/>sidebar · content · tutor"]
     Client["CoreApi (TS interface)"]
-    TA["Tauri adapter<br/>invoke()"]
+    TA["Tauri adapter<br/>invoke() + channels"]
     HA["HTTP adapter<br/>fetch + SSE"]
     Shell --> Client
     Client --> TA
@@ -74,7 +74,7 @@ The desktop webview uses [`csp` in packaged builds and `devCsp` in development](
 | `font-src 'self'` | Allows bundled fonts, including STIX Two Math; no remote fonts. |
 | `base-uri 'none'` | Disallows changing the document base URL with a `<base>` element. |
 | `form-action 'none'` | Disallows form submissions. |
-| `connect-src` | Desktop dev adds `'self'` and `ws://127.0.0.1:1420` for same-origin requests and Vite's reload socket. Production falls back to `default-src 'none'`. |
+| `connect-src ipc: http://ipc.localhost` | Allows Tauri IPC only (#31); `http://ipc.localhost` is its fallback on Windows and Android. Desktop dev adds `'self'` and `ws://127.0.0.1:1420` for same-origin requests and Vite's reload socket. |
 
 Vite normally injects imported CSS as `<style>` tags, which `style-src 'self'`
 blocks. The desktop dev-only adapter in [`vite.config.ts`](../ui/vite.config.ts)
@@ -115,7 +115,7 @@ docs/        # requirements, architecture, ADRs, privacy/ai-data-inventory.md
 
 Dependency rule: `ids` depends on no other workspace crate. `content` and `learner` depend on `ids` only: not on each other, nor on `features`, `ai` or `core` ([ADR-0006](adr/0006-separate-features-content-learner-model.md)). `features` depends on `ids`, `content`, `learner`, `ai`. `core` depends on all. Shells depend only on `core`. The graph has no cycles.
 
-The DTOs in `core` are the API contract. TypeScript types are generated from them with `ts-rs` so both adapters stay in sync. Hint streaming uses Tauri events on desktop and SSE on web.
+The DTOs in `core` are the API contract. TypeScript types are generated from them with `ts-rs` so both adapters stay in sync. Hint streaming uses Tauri channels (per-call IPC events) on desktop ([ADR-0018](adr/0018-desktop-hint-stream-tauri-channels.md)) and SSE on web.
 
 ## 4. Stable IDs
 
@@ -205,6 +205,7 @@ STIX Two Math is bundled locally under the [desktop CSP](#desktop-csp-and-stylin
 - Run `pnpm dev:mock` from `ui/` to preview the sample pack in a plain browser without a backend. Mock progress and consent are in-memory and reset on reload; mock AI hints are scripted and never call a service. ESLint restricts `@tauri-apps/*` imports to `ui/src/api/tauri/`.
 - `apps/server` binds to loopback only (network access is deferred until multi-user web mode), checks `Host`/`Origin`, requires a per-launch session token, and refuses to start unless the Copilot client is in `ClientMode::Empty` ([ADR-0015](adr/0015-web-mode-self-hosted-single-user.md)).
 - HTTP mapping (#15): unary operations are JSON under `/api` (`GET /packs`, `GET /exercises/{id}`, `POST /progress`, `GET`/`POST`/`DELETE /consent`); failures return an `ApiError` body. `POST /api/hints` answers with SSE: each frame is `event: hint` with one JSON `HintEvent`, and the server closes the stream after the terminal event. The adapter maps a stream that closes without a terminal frame, or any other transport failure, to `transportFailed`, keeping the chunks already received. Aborting closes the connection, and the server drops the core stream. Every route checks `Host` is exactly `127.0.0.1:<port>`, and checks that `Origin`, if present, matches it. `Origin` is required on `POST` and `DELETE`. Wrong values get 403. `GET /?token=…` sets an `HttpOnly`, `SameSite=Strict` per-port cookie and redirects to `/`. Every other route requires that cookie, or gets 401.
+- Tauri mapping (#31): each `CoreApi` operation is an app command (`list_packs`, `get_exercise`, `record_progress`, `consent_status`, `give_consent`, `withdraw_consent`) that resolves with the DTO or rejects with an `ApiError`. `next_hint(request, onEvent)` streams on a [Tauri channel](https://v2.tauri.app/develop/calling-frontend/#channels) created for that call, so events reach only the calling webview and the UI needs no event permissions. The command sends exactly one terminal event and resolves with the number of events sent, because the reply and the channel messages are separate IPC messages. The adapter maps a reply that arrives without a terminal event, a failed command, or a malformed event to `transportFailed`, keeping the chunks already received. Aborting or closing the iterator calls `cancel_hint(stream)` with the channel ID, and the shell drops the core stream; a page load cancels that webview's streams. The app declares its commands in an ACL manifest (`apps/desktop/build.rs`), so Tauri rejects any command not granted in `apps/desktop/capabilities/`. The only grant is these commands, to the bundled UI in the `main` window, with no core or plugin permissions. The CSP's only `connect-src` is Tauri's IPC protocol.
 
 ### Hint stream contract
 

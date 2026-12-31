@@ -1,7 +1,14 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use std::sync::Arc;
+
+use clew_core::unavailable::UnavailableCore;
+use clew_desktop::{builder, handler, ipc::Core};
+
 fn main() {
-    tauri::Builder::default()
+    // Seam: replace with the M1 core service (#12, #13, #14) when it exists.
+    builder::<tauri::Wry>(Core::new(Arc::new(UnavailableCore)))
+        .invoke_handler(handler())
         .setup(|app| {
             let config = app
                 .config()

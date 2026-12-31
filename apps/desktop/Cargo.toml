@@ -10,7 +10,22 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 clew-core = { path = "../../crates/core" }
+futures-core = "0.3"
+futures-util = { version = "0.3", default-features = false }
 tauri = { version = "2", features = [] }
+tokio = { version = "1", features = ["macros"] }
+tokio-util = "0.7"
+
+[dev-dependencies]
+async-stream = "0.3"
+tokio = { version = "1", features = ["macros", "rt", "time"] }
 
 [features]
 custom-protocol = ["tauri/custom-protocol"]
+# Builds the `contract_desktop` example and its test-only commands.
+contract-tests = ["clew-core/contract-fixture"]
+
+[[example]]
+name = "contract_desktop"
+path = "examples/contract_desktop/main.rs"
+required-features = ["contract-tests"]

@@ -5,6 +5,7 @@
 - Deciders: Dominique Broeglin, Kaveh
 - Requirements: NFR-PORT-01..04, FR-WEB-01, NFR-LOCAL-02, NFR-SIMPLE-01
 - Issues: #2, #3, #30, #31, #15, epic #28
+- Streaming over Tauri events superseded by [ADR-0018](0018-desktop-hint-stream-tauri-channels.md)
 
 ## Context
 
