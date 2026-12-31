@@ -123,10 +123,15 @@ impl CoreService for LocalCore {
 
     async fn get_exercise(&self, id: ExerciseId) -> Result<Exercise, ApiError> {
         let (pack, exercise) = self.find(&id)?;
-        let completed = self
-            .progress
-            .load()
-            .map_err(internal)?
+        let log = self.progress.load().map_err(internal)?;
+        for warning in &log.warnings {
+            eprintln!(
+                "clew: skipped a malformed final learner event at {}:{}",
+                warning.path.display(),
+                warning.line
+            );
+        }
+        let completed = log
             .progress()
             .get(&id.0)
             .is_some_and(|progress| progress.completed);
