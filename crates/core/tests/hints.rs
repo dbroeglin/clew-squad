@@ -6,6 +6,7 @@ use std::{
     },
 };
 
+use async_stream::stream;
 use clew_ai::{
     CancellationToken, CompletionStream, FakeProvider, FakeScenario, HintRequest, Provider,
 };
@@ -49,13 +50,23 @@ fn error(code: ApiErrorCode) -> Vec<HintEvent> {
 struct Spy {
     calls: Arc<AtomicUsize>,
     last: Arc<std::sync::Mutex<Option<serde_json::Value>>>,
+    cancel: Arc<std::sync::Mutex<Option<CancellationToken>>>,
+    active: Arc<()>,
 }
 
 impl Provider for Spy {
     fn complete(&self, request: HintRequest, cancel: CancellationToken) -> CompletionStream {
         self.calls.fetch_add(1, Ordering::SeqCst);
         *self.last.lock().unwrap() = Some(serde_json::to_value(&request).unwrap());
-        FakeProvider::new(FakeScenario::Complete).complete(request, cancel)
+        *self.cancel.lock().unwrap() = Some(cancel.clone());
+        let mut completion = FakeProvider::new(FakeScenario::Complete).complete(request, cancel);
+        let active = Arc::clone(&self.active);
+        Box::pin(stream! {
+            let _active = active;
+            while let Some(event) = completion.next().await {
+                yield event;
+            }
+        })
     }
 }
 
@@ -121,6 +132,83 @@ async fn an_unpolled_request_does_not_consume_a_hint() {
             ..
         })
     ));
+}
+
+#[tokio::test]
+async fn dropping_an_active_ai_stream_cancels_the_provider_and_releases_the_reservation() {
+    let pack = sample_pack();
+    let mut exercise = pack.exercise("ex-iterations").unwrap().clone();
+    exercise.solution.as_mut().unwrap().hints.clear();
+    let spy = Spy::default();
+    let service = HintService::new(spy.clone());
+    let mut active = Box::pin(service.next_hint(&exercise, "fr", request(HintMode::Ai), true));
+
+    assert!(matches!(active.next().await, Some(HintEvent::Chunk { .. })));
+    let cancel = spy.cancel.lock().unwrap().clone().unwrap();
+    assert!(!cancel.is_cancelled());
+    assert_eq!(Arc::strong_count(&spy.active), 3);
+    drop(active);
+    assert!(cancel.is_cancelled());
+    assert_eq!(Arc::strong_count(&spy.active), 2);
+    let retry = ai(&service, &exercise, true).await;
+    assert!(matches!(
+        retry.first(),
+        Some(HintEvent::Chunk {
+            level: HintLevel::L1,
+            ..
+        })
+    ));
+    assert_eq!(retry.last(), Some(&HintEvent::End));
+    assert_eq!(
+        spy.last.lock().unwrap().as_ref().unwrap()["hint_history"],
+        serde_json::json!([])
+    );
+}
+
+#[tokio::test]
+async fn overlapping_ai_requests_for_one_exercise_cannot_prepare_stale_history() {
+    let pack = sample_pack();
+    let mut exercise = pack.exercise("ex-iterations").unwrap().clone();
+    exercise.solution.as_mut().unwrap().hints.clear();
+    let spy = Spy::default();
+    let service = HintService::new(spy.clone());
+    let mut active = Box::pin(service.next_hint(&exercise, "fr", request(HintMode::Ai), true));
+    let Some(HintEvent::Chunk {
+        markdown: first,
+        level: HintLevel::L1,
+        ..
+    }) = active.next().await
+    else {
+        panic!("expected the first AI chunk at L1");
+    };
+
+    assert_eq!(
+        ai(&service, &exercise, true).await,
+        error(ApiErrorCode::InvalidRequest)
+    );
+    assert_eq!(spy.calls.load(Ordering::SeqCst), 1);
+    let Some(HintEvent::Chunk {
+        markdown: second, ..
+    }) = active.next().await
+    else {
+        panic!("expected another AI chunk");
+    };
+    assert_eq!(active.next().await, Some(HintEvent::End));
+    let retry = ai(&service, &exercise, true).await;
+    assert!(matches!(
+        retry.first(),
+        Some(HintEvent::Chunk {
+            level: HintLevel::L2,
+            ..
+        })
+    ));
+    assert_eq!(retry.last(), Some(&HintEvent::End));
+    assert_eq!(active.next().await, None);
+    assert_eq!(spy.calls.load(Ordering::SeqCst), 2);
+    assert_eq!(
+        spy.last.lock().unwrap().as_ref().unwrap()["hint_history"],
+        serde_json::json!([{ "markdown": first + &second, "provenance": "ai" }]),
+    );
 }
 
 #[tokio::test]
@@ -241,10 +329,12 @@ async fn without_a_ladder_the_first_ai_hint_is_l1_and_provider_errors_are_typed(
     ));
 
     let quota = HintService::new(FakeProvider::new(FakeScenario::QuotaExhausted));
-    assert_eq!(
-        ai(&quota, &exercise, true).await,
-        error(ApiErrorCode::QuotaOrEntitlement)
-    );
+    for _ in 0..2 {
+        assert_eq!(
+            ai(&quota, &exercise, true).await,
+            error(ApiErrorCode::QuotaOrEntitlement)
+        );
+    }
     let lost = HintService::new(FakeProvider::new(FakeScenario::NetworkLoss));
     let events = ai(&lost, &exercise, true).await;
     assert_eq!(events.len(), 2);

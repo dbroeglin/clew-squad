@@ -1,0 +1,123 @@
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { IntlProvider } from "react-intl";
+import { createServer } from "vite";
+import en from "../src/i18n/messages/en.json" with { type: "json" };
+import fr from "../src/i18n/messages/fr.json" with { type: "json" };
+
+let server;
+let MarkdownContent;
+let createSampleCoreApi;
+
+before(async () => {
+  server = await createServer({
+    optimizeDeps: { noDiscovery: true, include: [] },
+    server: { middlewareMode: true, ws: false, watch: null },
+  });
+  ({ MarkdownContent } = await server.ssrLoadModule("/src/markdown/MarkdownContent.tsx"));
+  ({ createSampleCoreApi } = await server.ssrLoadModule("/src/api/mock/sample.ts"));
+});
+
+after(async () => { await server?.close(); });
+
+function render(markdown, { locale = "en", streaming = false, contentLanguage } = {}) {
+  const content = createElement(MarkdownContent, { markdown, streaming });
+  return renderToStaticMarkup(createElement(
+    IntlProvider,
+    { locale, messages: locale === "fr" ? fr : en },
+    contentLanguage ? createElement("article", { lang: contentLanguage }, content) : content,
+  ));
+}
+
+test("the sample exercise snapshot contains every formula in reading order", async (t) => {
+  const api = createSampleCoreApi();
+  const [{ exercises: [{ id }] }] = await api.listPacks();
+  const { markdown } = await api.getExercise(id);
+  const html = render(markdown);
+  const formulas = [...html.matchAll(/<math\b[^>]*>[\s\S]*?<\/math>/g)].map(([math]) => math);
+  assert.equal(formulas.length, 12);
+  assert.equal(formulas.filter((math) => math.includes('display="block"')).length, 1);
+  assert.match(formulas[0], /<mfrac>.*<mtable.*<\/mtable>/);
+  assert.equal([...formulas[0].matchAll(/<mtd>/g)].length, 9);
+  assert.match(formulas[1], />ℝ<\/mi>/);
+  assert.match(formulas[1], />𝖳<\/mi>/);
+  assert.doesNotMatch(html, /aria-hidden|\sstyle=|katex-error|id=q[123]/);
+  // The MathML is the accessible output; snapshot it without Vite's CSS identifiers.
+  t.assert.snapshot(html.slice(html.indexOf(">") + 1, -"</div>".length));
+});
+
+test("raw HTML, comments, unsafe URLs and TeX HTML commands do not produce active markup", () => {
+  const html = render(String.raw`# Safe <!-- hidden annotation -->
+
+<script>window.executed = true</script>
+
+Text <img src="/spy" onerror="window.executed = true"> [unsafe](javascript:alert%281%29).
+See [example **label**](https://example.invalid/page).
+
+![Diagram](https://example.invalid/spy)
+
+$\href{javascript:alert(1)}{link}$ and $\htmlClass{bad}{text}$`);
+  assert.match(html, /<h1>Safe\s*<\/h1>/);
+  assert.match(html, /Diagram/);
+  assert.match(html, /example <strong>label<\/strong>/);
+  assert.doesNotMatch(html, /<script|<img|<a\b|onerror=|class="bad"|hidden annotation|window\.executed/);
+});
+
+test("an incomplete math fence stays plain until the closing delimiter arrives", () => {
+  for (const tail of ["", "\n$", "\nx + $$", "\n$$extra", "\n    $$", "\n\t$$"]) {
+    const markdown = `Keep $a$.\n\n$$\n\\frac{1}{2}${tail}`;
+    const html = render(markdown);
+    assert.equal([...html.matchAll(/<math\b/g)].length, 1, tail);
+    assert.match(html, /\$\$\n\\frac\{1\}\{2\}/);
+  }
+  assert.match(render("Keep $a$.\n\n$$\n\\frac{1}{2}\n$$"), /<math[^>]*display="block"[^>]*>.*<mfrac>/s);
+  assert.match(render("> $$\n> \\frac{1}{2}\n> $$"), /<blockquote>.*<math[^>]*display="block"/s);
+  assert.doesNotMatch(render("Incomplete $x"), /<math\b/);
+  assert.match(render("Complete $x$"), /<math\b/);
+  assert.doesNotMatch(render("```math\n$x$\n```"), /<math\b/);
+});
+
+test("pending inline math preserves punctuation instead of parsing it as Markdown", () => {
+  const markdown = String.raw`Price \$5; code ` + "`$raw`" + " and $x$. Pending $a *b* & c";
+  const pending = render(markdown, { streaming: true });
+  assert.match(pending, /Price \$5; code <code>\$raw<\/code>/);
+  assert.match(pending, /Pending \$a \*b\* &amp; c/);
+  assert.doesNotMatch(pending, /<em>/);
+  assert.equal([...pending.matchAll(/<math\b/g)].length, 1);
+  const complete = render(`${markdown.replace(" & c", " + c")}$`, { streaming: true });
+  assert.equal([...complete.matchAll(/<math\b/g)].length, 2);
+});
+
+test("MathML Core sees styled identifiers while math text remains speakable text", () => {
+  const html = render(String.raw`$\mathcal{F}$, $\mathbf{v}$, $\boldsymbol{\alpha}$, $\mathfrak{C}$ and $\textit{word}$.`);
+  assert.match(html, /<mi mathvariant="normal">ℱ<\/mi>/);
+  assert.match(html, /<mi mathvariant="normal">𝐯<\/mi>/);
+  assert.match(html, /<mi mathvariant="normal">𝜶<\/mi>/);
+  assert.match(html, /<mi mathvariant="normal">ℭ<\/mi>/);
+  assert.match(html, /<mtext mathvariant="italic">word<\/mtext>/);
+});
+
+test("GFM footnotes preserve accessible French reference links while authored fragments stay inert", () => {
+  const html = render("Texte[^1]. [Lien](#user-content-fn-1)\n\n[^1]: Détail.", { locale: "fr" });
+  assert.match(html, /id="footnote-label">Notes de bas de page<\/h2>/);
+  assert.doesNotMatch(html, />Footnotes</);
+  const links = [...html.matchAll(/<a\b[^>]*>[^<]*<\/a>/g)].map(([link]) => link);
+  assert.equal(links.length, 2);
+  assert.match(links[0], /id="user-content-fnref-1"/);
+  assert.match(links[0], /href="#user-content-fn-1"/);
+  assert.match(links[0], /aria-describedby="footnote-label"/);
+  assert.match(html, /<li id="user-content-fn-1">/);
+  assert.match(links[1], /href="#user-content-fnref-1"/);
+  assert.ok(links[1].includes(`aria-label="${fr["markdown.footnoteBack"]}"`), links[1]);
+});
+
+test("footnote labels use the UI language inside a differently localized exercise", () => {
+  const html = render("Texte[^1].\n\n[^1]: Détail.", { locale: "en", contentLanguage: "fr" });
+  assert.match(html, /^<article lang="fr">/);
+  assert.match(html, /<h2[^>]*lang="en"[^>]*>Footnotes<\/h2>/);
+  assert.match(html, /<a[^>]*data-footnote-backref[^>]*lang="en"[^>]*>/);
+  assert.match(html, /<li id="user-content-fn-1">\s*<p>Détail\./);
+  assert.equal((html.match(/lang="en"/g) ?? []).length, 2);
+});
