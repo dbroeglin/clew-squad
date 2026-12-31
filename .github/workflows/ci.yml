@@ -110,5 +110,10 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # The HTTP and Tauri contract tests run cargo in parallel. Install the
+      # pinned toolchain first so rustup does not download it twice at once.
+      - name: Install the pinned Rust toolchain
+        run: rustup toolchain install
+
       - name: Test (includes the adapter contract suite)
         run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}pnpm test

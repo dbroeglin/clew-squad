@@ -35,3 +35,4 @@ We record significant technical decisions as lightweight, MADR-style ADRs. Kaveh
 | [0015](0015-web-mode-self-hosted-single-user.md) | Web mode is self-hosted and single-user first | Accepted |
 | [0016](0016-v1-authoring-external-editor.md) | v1 authoring: validator CLI, live preview and external editor | Accepted |
 | [0017](0017-hint-and-solution-policy.md) | Hint ladder and solution reveal policy | Accepted |
+| [0018](0018-desktop-hint-stream-tauri-channels.md) | Stream desktop hints over per-call Tauri channels | Accepted |

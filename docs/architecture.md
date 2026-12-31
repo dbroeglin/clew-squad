@@ -82,7 +82,7 @@ docs/        # requirements, architecture, ADRs, privacy/ai-data-inventory.md
 
 Dependency rule: `ids` depends on no other workspace crate. `content` and `learner` depend on `ids` only: not on each other, nor on `features`, `ai` or `core` ([ADR-0006](adr/0006-separate-features-content-learner-model.md)). `features` depends on `ids`, `content`, `learner`, `ai`. `core` depends on all. Shells depend only on `core`. The graph has no cycles.
 
-The DTOs in `core` are the API contract. TypeScript types are generated from them with `ts-rs` so both adapters stay in sync. Hint streaming uses Tauri channels (per-call IPC events) on desktop and SSE on web.
+The DTOs in `core` are the API contract. TypeScript types are generated from them with `ts-rs` so both adapters stay in sync. Hint streaming uses Tauri channels (per-call IPC events) on desktop ([ADR-0018](adr/0018-desktop-hint-stream-tauri-channels.md)) and SSE on web.
 
 ## 4. Stable IDs
 
