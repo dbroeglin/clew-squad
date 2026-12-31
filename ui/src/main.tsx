@@ -1,8 +1,9 @@
+import "./styles.css";
 import { createRoot } from "react-dom/client";
 import { useEffect } from "react";
-import { FormattedMessage, useIntl } from "react-intl";
+import { useIntl } from "react-intl";
 import { I18nProvider } from "./i18n/I18nProvider";
-import { LanguageSelect } from "./LanguageSelect";
+import { AppShell } from "./layout/AppShell";
 import { createSampleCoreApi } from "./api/mock/sample";
 import type { PackSummary } from "./api/dto.generated";
 
@@ -20,29 +21,7 @@ function App({ mockPacks }: { mockPacks?: PackSummary[] | null }) {
     document.title = title;
   }, [title]);
 
-  return (
-    <>
-      <h1>
-        <FormattedMessage id="app.title" />
-      </h1>
-      <LanguageSelect />
-      {mockPacks !== undefined && (
-        <section>
-          <h2><FormattedMessage id="mock.title" /></h2>
-          {mockPacks === null ? (
-            <p role="alert"><FormattedMessage id="mock.loadError" /></p>
-          ) : mockPacks.map(pack => (
-            <div key={pack.id} lang={pack.language}>
-              <h3>{pack.title}</h3>
-              <ul>
-                {pack.exercises.map(exercise => <li key={exercise.id}>{exercise.title}</li>)}
-              </ul>
-            </div>
-          ))}
-        </section>
-      )}
-    </>
-  );
+  return <AppShell courses={mockPacks} mock={mockPacks !== undefined} />;
 }
 
 async function loadMockPacks() {

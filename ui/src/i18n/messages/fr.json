@@ -1,10 +1,22 @@
 {
   "app.title": "Clew",
   "app.windowTitle": "{appName} — Espace de travail",
-  "mock.title": "Packs d’exemple (mode simulé)",
-  "mock.loadError": "Impossible de charger les packs d’exemple.",
   "settings.language.label": "Langue",
   "settings.language.system": "Suivre le système ({language})",
   "settings.language.en": "English",
-  "settings.language.fr": "Français"
+  "settings.language.fr": "Français",
+  "mock.badge": "Données simulées",
+  "shell.skipToContent": "Aller au contenu",
+  "pane.courses.title": "Cours",
+  "pane.course.title": "Cours sélectionné",
+  "pane.tutor.title": "Tuteur",
+  "courses.listLabel": "Liste des cours",
+  "courses.empty": "Aucun cours pour l’instant.",
+  "courses.loadError": "Impossible de charger les cours.",
+  "course.none": "Sélectionnez un cours pour voir ses exercices.",
+  "tutor.placeholder": "Votre tuteur apparaîtra ici lorsque vous travaillerez sur un exercice.",
+  "settings.theme.label": "Thème",
+  "settings.theme.auto": "Suivre le système",
+  "settings.theme.light": "Clair",
+  "settings.theme.dark": "Sombre"
 }
