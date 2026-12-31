@@ -31,3 +31,4 @@ These are team practices; this document does not configure or enforce GitHub set
 ## Releases and hotfixes
 
 Use an annotated `vX.Y.Z` tag on the exact validated release commit. Fix forward through `main` when it can ship. If the released pilot needs a patch and `main` cannot ship, branch from the shipped tag (`hotfix/<slug>`), review and validate the fix, tag a new patch release, and bring the fix back to `main`. Use a temporary `release/X.Y` branch only if pilot stabilization or maintenance must continue separately from `main`.
+
