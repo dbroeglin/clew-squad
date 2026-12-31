@@ -67,6 +67,18 @@ test("the tutor live region exposes completed paragraphs only, including the fin
   }
 });
 
+test("streamed list items are announced in order before the stream ends", () => {
+  const streaming = { streaming: true, announce: "completed-paragraphs" };
+  const first = "- First step.";
+  const second = `${first}\n- Second step.`;
+  assert.doesNotMatch(render(first, streaming), /First step/);
+  assert.match(render(second, streaming), /<p>First step\.<\/p>/);
+  assert.doesNotMatch(render(second, streaming), /Second step/);
+  const both = render(`${second}\n\n`, streaming);
+  assert.match(both, /<p>First step\.<\/p>\s*<p>Second step\.<\/p>/);
+  assert.equal(render(second, { announce: "finished-reply" }), both);
+});
+
 test("the tutor preview fixtures reach the intended CoreApi outcomes", async () => {
   async function collect(events) {
     const result = [];

@@ -1,16 +1,16 @@
-import { useId } from "react";
+import { useId, type ComponentPropsWithoutRef, type ReactNode } from "react";
 import type { Math as DisplayMath } from "mdast-util-math";
-import type { Root } from "mdast";
+import type { ListItem, Root } from "mdast";
 import type { Root as HtmlRoot } from "hast";
 import type {} from "remark-parse";
 import type { PluggableList, Plugin } from "unified";
 import type { State, Tokenizer } from "micromark-util-types";
-import Markdown, { type Components } from "react-markdown";
+import Markdown, { type Components, type ExtraProps } from "react-markdown";
 import { useIntl } from "react-intl";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
-import { visit } from "unist-util-visit";
+import { EXIT, visit } from "unist-util-visit";
 import { mathVariantText } from "./mathVariants";
 import styles from "./MarkdownContent.module.css";
 
@@ -95,15 +95,40 @@ const checkMathFences: Plugin<[], Root> = function () {
 const announceParagraphs: Plugin<[{ complete: boolean }], Root> = ({ complete }) => (tree, file) => {
   const markdown = String(file);
   const blocks: Root["children"] = [];
-  visit(tree, (node) => {
+  const closedItems = new Set<ListItem>();
+  visit(tree, "list", (node) => {
+    for (const item of node.children.slice(0, -1)) closedItems.add(item);
+  });
+  visit(tree, (node, _index, parent) => {
     if (node.type !== "paragraph" && node.type !== "math") return;
     const end = node.position?.end.offset;
-    if (end !== undefined && (node.type === "math" || complete || /^[ \t]*\r?\n[ \t]*\r?\n/.test(markdown.slice(end)))) {
+    if (end !== undefined && (
+      node.type === "math" || complete ||
+      (parent?.type === "listItem" && closedItems.has(parent)) ||
+      /^[ \t]*\r?\n[ \t]*\r?\n/.test(markdown.slice(end))
+    )) {
       blocks.push(node);
+    } else if (!complete) {
+      // Announce a prefix, never insert a previously skipped block above it.
+      return EXIT;
     }
   });
   tree.children = blocks;
 };
+
+function LinkLabel({ children }: { children?: ReactNode }) {
+  return children;
+}
+
+function FootnoteLink({ node, href, children, ...props }: ComponentPropsWithoutRef<"a"> & ExtraProps) {
+  const { locale } = useIntl();
+  // Only parser-generated footnotes may navigate within the current page.
+  const backref = node?.properties.dataFootnoteBackref === "";
+  if (href?.startsWith("#") && (backref || node?.properties.dataFootnoteRef === true)) {
+    return <a {...props} href={href} lang={backref ? locale : undefined}>{children}</a>;
+  }
+  return children;
+}
 
 const scopeFootnoteLabel: Plugin<[{ id: string }], HtmlRoot> = ({ id }) => (tree) => {
   visit(tree, "element", (element) => {
@@ -144,14 +169,7 @@ export function MarkdownContent({ markdown, headings, streaming = false, announc
   if (streaming) remarkPlugins.push(keepPendingInlineMath);
   if (announce) remarkPlugins.push([announceParagraphs, { complete: announce === "finished-reply" }]);
   const components: Components = {
-    a: ({ node, href, children, ...props }) => {
-      // Only parser-generated footnotes may navigate within the current page.
-      const backref = node?.properties.dataFootnoteBackref === "";
-      if (!announce && href?.startsWith("#") && (backref || node?.properties.dataFootnoteRef === true)) {
-        return <a {...props} href={href} lang={backref ? intl.locale : undefined}>{children}</a>;
-      }
-      return children;
-    },
+    a: announce ? LinkLabel : FootnoteLink,
     // Pack v0 has no image assets. Preserve alt text without fetching remote images.
     img: ({ alt }) => alt,
     ...headings,
