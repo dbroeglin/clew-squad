@@ -12,7 +12,10 @@ use std::{
     collections::HashMap,
     future::Future,
     pin::{Pin, pin},
-    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    sync::{
+        Arc, Mutex, MutexGuard, PoisonError,
+        atomic::{AtomicU64, Ordering},
+    },
 };
 
 use clew_core::{
@@ -89,30 +92,43 @@ impl Core {
 
 /// At most this many cancellations may wait for a stream that has not
 /// registered yet, so a misbehaving page cannot grow the map without bound.
+/// When full, the oldest is dropped: a cancel that lost the race with its
+/// stream's end looks the same and is never consumed, so it must age out.
 const MAX_EARLY_CANCELS: usize = 64;
 
 type StreamKey = (String, u32);
 
+/// Each slot has a unique, increasing `id`.
 enum Slot {
-    Running(CancellationToken),
+    Running {
+        id: u64,
+        token: CancellationToken,
+    },
     /// `cancel_hint` overtook its `next_hint` (separate IPC calls race).
-    CancelledEarly,
+    CancelledEarly {
+        id: u64,
+    },
 }
 
 /// Managed state: the running hint streams, by webview label and channel ID.
 #[derive(Default)]
-pub struct HintStreams(Mutex<HashMap<StreamKey, Slot>>);
+pub struct HintStreams(Mutex<HashMap<StreamKey, Slot>>, AtomicU64);
 
 /// Removes its stream from [`HintStreams`] when the stream ends.
 struct Registration<'a> {
     streams: &'a HintStreams,
     key: StreamKey,
+    id: u64,
     token: CancellationToken,
 }
 
 impl Drop for Registration<'_> {
     fn drop(&mut self) {
-        self.streams.lock().remove(&self.key);
+        let mut slots = self.streams.lock();
+        // A reload may have removed this slot and a new stream reused the key.
+        if matches!(slots.get(&self.key), Some(Slot::Running { id, .. }) if *id == self.id) {
+            slots.remove(&self.key);
+        }
     }
 }
 
@@ -121,24 +137,36 @@ impl HintStreams {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    fn next_id(&self) -> u64 {
+        self.1.fetch_add(1, Ordering::Relaxed)
+    }
+
     /// `Ok(None)` if the stream was already cancelled; an error if the
     /// channel ID is already streaming.
     fn register(&self, key: StreamKey) -> Result<Option<Registration<'_>>, ApiError> {
         let mut slots = self.lock();
         match slots.get(&key) {
-            Some(Slot::Running(_)) => Err(ApiError {
+            Some(Slot::Running { .. }) => Err(ApiError {
                 code: ApiErrorCode::InvalidRequest,
             }),
-            Some(Slot::CancelledEarly) => {
+            Some(Slot::CancelledEarly { .. }) => {
                 slots.remove(&key);
                 Ok(None)
             }
             None => {
+                let id = self.next_id();
                 let token = CancellationToken::new();
-                slots.insert(key.clone(), Slot::Running(token.clone()));
+                slots.insert(
+                    key.clone(),
+                    Slot::Running {
+                        id,
+                        token: token.clone(),
+                    },
+                );
                 Ok(Some(Registration {
                     streams: self,
                     key,
+                    id,
                     token,
                 }))
             }
@@ -148,16 +176,24 @@ impl HintStreams {
     fn cancel(&self, key: StreamKey) {
         let mut slots = self.lock();
         match slots.get(&key) {
-            Some(Slot::Running(token)) => token.cancel(),
-            Some(Slot::CancelledEarly) => {}
+            Some(Slot::Running { token, .. }) => token.cancel(),
+            Some(Slot::CancelledEarly { .. }) => {}
             None => {
-                let early = slots
-                    .values()
-                    .filter(|slot| matches!(slot, Slot::CancelledEarly))
-                    .count();
-                if early < MAX_EARLY_CANCELS {
-                    slots.insert(key, Slot::CancelledEarly);
+                let early: Vec<_> = slots
+                    .iter()
+                    .filter_map(|(key, slot)| match slot {
+                        Slot::CancelledEarly { id } => Some((*id, key)),
+                        Slot::Running { .. } => None,
+                    })
+                    .collect();
+                if early.len() >= MAX_EARLY_CANCELS
+                    && let Some((_, oldest)) = early.into_iter().min()
+                {
+                    let oldest = oldest.clone();
+                    slots.remove(&oldest);
                 }
+                let id = self.next_id();
+                slots.insert(key, Slot::CancelledEarly { id });
             }
         }
     }
@@ -168,7 +204,7 @@ impl HintStreams {
             if webview != label {
                 return true;
             }
-            if let Slot::Running(token) = slot {
+            if let Slot::Running { token, .. } = slot {
                 token.cancel();
             }
             false
@@ -408,11 +444,29 @@ mod tests {
     }
 
     #[test]
-    fn early_cancellations_are_bounded() {
+    fn early_cancellations_are_bounded_and_the_oldest_age_out() {
         let streams = HintStreams::default();
+        // Cancels that lost the race with their stream's end are never consumed.
         for id in 0..(MAX_EARLY_CANCELS as u32 + 10) {
             streams.cancel(("main".into(), id));
         }
         assert_eq!(streams.lock().len(), MAX_EARLY_CANCELS);
+        // A genuine early cancel still prevents dispatch.
+        let key = ("main".to_owned(), 1000);
+        streams.cancel(key.clone());
+        assert!(streams.register(key).unwrap().is_none());
+        assert!(!streams.lock().contains_key(&("main".to_owned(), 0)));
+    }
+
+    #[test]
+    fn a_stale_registration_does_not_release_a_reused_key() {
+        let streams = HintStreams::default();
+        let key = ("main".to_owned(), 7);
+        let old = streams.register(key.clone()).unwrap().unwrap();
+        streams.cancel_webview("main");
+        let new = streams.register(key.clone()).unwrap().unwrap();
+        drop(old);
+        streams.cancel(key);
+        assert!(new.token.is_cancelled());
     }
 }
