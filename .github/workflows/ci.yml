@@ -57,7 +57,7 @@ jobs:
                 *.md|docs/*|.squad/*|.github/agents/*|.github/skills/*) ;;
                 *) code=true; echo "Code change: $f"; break ;;
               esac
-            done < <(git diff --name-only HEAD^1 HEAD)
+            done < <(git diff --no-renames --name-only HEAD^1 HEAD)
           fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
           if [ "$code" = false ]; then
