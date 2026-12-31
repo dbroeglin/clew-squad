@@ -79,6 +79,28 @@ test("streamed list items are announced in order before the stream ends", () => 
   assert.equal(render(second, { announce: "finished-reply" }), both);
 });
 
+test("streamed paragraphs are announced before an adjacent Markdown block", () => {
+  const streaming = { streaming: true, announce: "completed-paragraphs" };
+  const opening = "Use the eigenbasis.\n$$\nA^n";
+  const partial = render(opening, streaming);
+  assert.match(partial, /<p>Use the eigenbasis\.<\/p>/);
+  assert.doesNotMatch(partial, /<math|A\^n/);
+  assert.match(render(`${opening}\n$$`, streaming), /Use the eigenbasis\.<\/p>[\s\S]*<math/);
+});
+
+test("blockquote-prefixed blank lines and following blocks close streamed paragraphs", () => {
+  const streaming = { streaming: true, announce: "completed-paragraphs" };
+  const opening = "> > First step.";
+  assert.doesNotMatch(render(`${opening}\n> >`, streaming), /First step/);
+  const second = `${opening}\n> >\n> > Second step.`;
+  const partial = render(second, streaming);
+  assert.match(partial, /<p>First step\.<\/p>/);
+  assert.doesNotMatch(partial, /Second step/);
+  const tail = render(`${second}\n# Heading\nTail`, streaming);
+  assert.match(tail, /<p>First step\.<\/p>\s*<p>Second step\.<\/p>/);
+  assert.doesNotMatch(tail, /Heading|Tail/);
+});
+
 test("the tutor preview fixtures reach the intended CoreApi outcomes", async () => {
   async function collect(events) {
     const result = [];

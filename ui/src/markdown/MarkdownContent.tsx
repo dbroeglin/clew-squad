@@ -1,6 +1,6 @@
 import { useId, type ComponentPropsWithoutRef, type ReactNode } from "react";
 import type { Math as DisplayMath } from "mdast-util-math";
-import type { ListItem, Root } from "mdast";
+import type { Nodes, Root } from "mdast";
 import type { Root as HtmlRoot } from "hast";
 import type {} from "remark-parse";
 import type { PluggableList, Plugin } from "unified";
@@ -95,17 +95,18 @@ const checkMathFences: Plugin<[], Root> = function () {
 const announceParagraphs: Plugin<[{ complete: boolean }], Root> = ({ complete }) => (tree, file) => {
   const markdown = String(file);
   const blocks: Root["children"] = [];
-  const closedItems = new Set<ListItem>();
-  visit(tree, "list", (node) => {
-    for (const item of node.children.slice(0, -1)) closedItems.add(item);
-  });
-  visit(tree, (node, _index, parent) => {
+  const closedBlocks = new Set<Nodes>();
+  visit(tree, (node, index, parent) => {
+    // A following sibling also closes paragraphs nested inside this block.
+    if (parent && (closedBlocks.has(parent) || (index !== undefined && index + 1 < parent.children.length))) {
+      closedBlocks.add(node);
+    }
     if (node.type !== "paragraph" && node.type !== "math") return;
     const end = node.position?.end.offset;
     if (end !== undefined && (
       node.type === "math" || complete ||
-      (parent?.type === "listItem" && closedItems.has(parent)) ||
-      /^[ \t]*\r?\n[ \t]*\r?\n/.test(markdown.slice(end))
+      closedBlocks.has(node) ||
+      /^[ \t]*\r?\n[ \t]*(?:>[ \t]*)*\r?\n/.test(markdown.slice(end))
     )) {
       blocks.push(node);
     } else if (!complete) {
