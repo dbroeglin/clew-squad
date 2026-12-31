@@ -75,6 +75,7 @@
   "consent.notGranted": "The simulated AI action is disabled. It requires consent for this version.",
   "consent.unavailable": "Consent is unavailable. The simulated AI action is disabled.",
   "consent.saving": "Saving your choice…",
+  "consent.checking": "Checking your saved choice…",
   "consent.error": "Clew could not read or save your choice. The simulated AI action is disabled.",
   "consent.withdrawError": "The simulated AI action is disabled for this session, but Clew could not remove your saved consent. Retry withdrawal before restarting Clew.",
   "consent.retryWithdrawal": "Retry withdrawal",

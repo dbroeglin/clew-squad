@@ -91,7 +91,7 @@ export function AppShell({ api, courses, mock, subscribeToConsent, simulateAi = 
           <div className={styles.settings}>
             <ThemeSelect />
             <LanguageSelect />
-            {courses !== null && <ConsentSettings api={api} mock={mock} subscribeToConsent={subscribeToConsent} />}
+            <ConsentSettings api={api} mock={mock} onboard={courses !== null} subscribeToConsent={subscribeToConsent} />
           </div>
         </header>
         <div className={styles.panes}>

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { createServer, resolveConfig } from "vite";
 
 const configUrl = new URL("../../apps/desktop/tauri.conf.json", import.meta.url);
@@ -61,7 +63,10 @@ test("the simulated AI action is opt-in at build time, independently of mock dat
 });
 
 test("the bootstrap reads packs and exercises through the native or same-origin HTTP adapter", async (t) => {
-  const server = await createServer({ server: { middlewareMode: true, ws: false, watch: null } });
+  const server = await createServer({
+    ssr: { noExternal: ["@primer/react"] },
+    server: { middlewareMode: true, ws: false, watch: null },
+  });
   try {
     const { loadCore } = await server.ssrLoadModule("/src/api/bootstrap.ts");
     const packs = [{ id: "real-pack", exercises: [{ id: "real:exercise" }] }];
@@ -104,8 +109,14 @@ test("the bootstrap reads packs and exercises through the native or same-origin 
 
     fetch.mock.mockImplementation(async () => Response.json({ code: "packLoadFailed" }, { status: 500 }));
     const log = t.mock.method(console, "error", () => {});
-    assert.equal((await loadCore("")).courses, null);
+    const failed = await loadCore("");
+    assert.equal(failed.courses, null);
     assert.deepEqual(log.mock.calls[0].arguments[1], { code: "packLoadFailed" });
+    const { AppShell } = await server.ssrLoadModule("/src/layout/AppShell.tsx");
+    const { I18nProvider } = await server.ssrLoadModule("/src/i18n/I18nProvider.tsx");
+    const html = renderToStaticMarkup(createElement(I18nProvider, null, createElement(AppShell, failed)));
+    assert.match(html, /The course pack could not be loaded\. Hints are unavailable\./);
+    assert.match(html, /<button[^>]*aria-haspopup="dialog"[^>]*>Cloud AI settings<\/button>/);
   } finally {
     await server.close();
   }
