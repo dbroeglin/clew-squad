@@ -25,8 +25,17 @@ permissions:
   pull-requests: read
   actions: write
 
+# Bursts of issue events collapse into one queued run; Ralph rescans the
+# whole board each time.
+concurrency:
+  group: squad-heartbeat
+  cancel-in-progress: false
+
 jobs:
   heartbeat:
+    # Ralph only triages open issues labelled `squad`, so other label events
+    # (member, priority, type labels) cannot change its result.
+    if: github.event_name != 'issues' || github.event.action == 'closed' || github.event.label.name == 'squad'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 #v4

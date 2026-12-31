@@ -159,7 +159,8 @@ describe("Tauri adapter: shared CoreApi contract in the desktop shell", () => {
     const report = stdout.split("\n").filter((line) => line.startsWith("[")).at(-1);
     assert.ok(report, `no contract report on stdout: ${stdout}`);
     results = new Map(JSON.parse(report).map((result) => [result.name, result]));
-  }, { timeout: 600_000 });
+  // A cold build of the desktop shell can take over ten minutes.
+  }, { timeout: 1_200_000 });
 
   for (const name of [
     ...caseNames,

@@ -18,6 +18,10 @@ This project depends only on public repositories. When an authenticated read of 
 
 Unauthenticated access is read-only and limited to 60 REST calls per hour, so use it as a fallback, not by default. Never try to work around MFA, SAML or 2FA for private resources or write operations; report those to the user.
 
+## Validate before commit
+
+Run `scripts/check.sh --fast` (Windows: `scripts/check.ps1 -Fast`) before each commit and `scripts/check.sh` before opening or updating a PR. It runs the same checks as CI. If it reports that `cargo` is not the pinned toolchain, put rustup's shims first on `PATH`; do not work around it. Record the commands and results in the PR's Validation section.
+
 <!-- squad:copilot-instructions:start -->
 # Copilot Coding Agent — Squad Instructions
 
