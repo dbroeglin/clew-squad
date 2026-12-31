@@ -59,12 +59,10 @@ export function createMockCoreApi({
       return;
     }
 
-    const seen = new Set(
-      progress.get(exerciseId)?.flatMap(event =>
-        event.kind === "hintShown" && event.provenance === "authored" ? [event.level] : [],
-      ),
-    );
-    const next = exercise.hints.find(hint => !seen.has(hint.level));
+    const shown = progress.get(exerciseId)?.filter(event =>
+      event.kind === "hintShown" && event.provenance === "authored",
+    ).length ?? 0;
+    const next = exercise.hints[shown];
     if (mode === "authored") {
       if (!next) {
         yield hintError("noAuthoredHint");
