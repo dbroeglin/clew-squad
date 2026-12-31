@@ -51,13 +51,15 @@ jobs:
         run: |
           code=true
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            # Not a process substitution, so a git failure fails the step.
+            files=$(git diff --no-renames --name-only HEAD^1 HEAD)
             code=false
             while IFS= read -r f; do
               case "$f" in
                 *.md|docs/*|.squad/*|.github/agents/*|.github/skills/*) ;;
                 *) code=true; echo "Code change: $f"; break ;;
               esac
-            done < <(git diff --no-renames --name-only HEAD^1 HEAD)
+            done <<< "$files"
           fi
           echo "code=$code" >> "$GITHUB_OUTPUT"
           if [ "$code" = false ]; then
