@@ -24,7 +24,7 @@ When GitHub is in use, open a PR against `main` and use a **merge commit** after
   2. Request the review with `gh pr edit <N> --add-reviewer @copilot`. Re-request it after significant pushes.
   3. Wait for the review. Handle every Copilot comment: fix it, or reply in the thread explaining why not. Then resolve the thread. Read threads with the `reviewThreads` field and resolve them with the `resolveReviewThread` mutation through `gh api graphql`. Record the outcome in the PR.
   4. Merge (merge commit) only when CI passes and no review thread is unresolved.
-- **Failing checks:** Do not merge a PR while any check is failing or pending. The repository's GitHub plan does not allow required status checks on a private repository, so this rule is not enforced; reviewers and agents apply it. Fix the failure, or record in the PR why a check is unrelated and get the reviewer's agreement first.
+- **Failing checks:** Do not merge a PR while any check is failing or pending. The *Main PR gates* ruleset requires `Checks (ubuntu-24.04)` and `Requirement IDs cited`; reviewers and agents apply the rule to the other checks. `Checks (ubuntu-24.04)` reports on every PR; a PR that changes only Markdown, `docs/`, `.squad/`, `.github/agents/` or `.github/skills/` passes it in seconds without building. Fix the failure, or record in the PR why a check is unrelated and get the reviewer's agreement first.
 
 These are team practices; this document does not configure or enforce GitHub settings.
 
