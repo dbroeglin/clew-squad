@@ -44,6 +44,22 @@ test("the sample API is opt-in and cannot be selected in any static build", asyn
   }
 });
 
+test("the simulated AI action is opt-in at build time, independently of mock data", async () => {
+  const previous = process.env.VITE_CLEW_SIMULATED_AI;
+  try {
+    process.env.VITE_CLEW_SIMULATED_AI = "false";
+    assert.equal((await resolveConfig({}, "build")).define.__CLEW_SIMULATED_AI__, "false");
+    assert.equal((await resolveConfig({ mode: "mock" }, "serve")).define.__CLEW_SIMULATED_AI__, "false");
+    process.env.VITE_CLEW_SIMULATED_AI = "true";
+    const preview = await resolveConfig({}, "build");
+    assert.equal(preview.define.__CLEW_SIMULATED_AI__, "true");
+    assert.equal(preview.define.__CLEW_USE_MOCK__, "false");
+  } finally {
+    if (previous === undefined) delete process.env.VITE_CLEW_SIMULATED_AI;
+    else process.env.VITE_CLEW_SIMULATED_AI = previous;
+  }
+});
+
 test("the desktop CSP allows connections only to Tauri IPC", () => {
   const connect = config.app.security.csp.split(";").map((directive) => directive.trim().split(/\s+/))
     .find(([name]) => name === "connect-src");

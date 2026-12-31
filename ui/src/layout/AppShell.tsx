@@ -1,6 +1,6 @@
 import { BaseStyles, Heading, Label } from "@primer/react";
 import { ThemeProvider } from "@primer/react/next";
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useIntl } from "react-intl";
 import type { CoreApi } from "../api/core-api";
 import type { PackSummary } from "../api/dto.generated";
@@ -20,20 +20,22 @@ const VIEW_TITLES = {
   tutor: "pane.tutor.title",
 } as const satisfies Record<ViewId, string>;
 
-const gridTracks = { "--clew-pane-tracks": PANES.map((pane) => pane.track).join(" ") } as CSSProperties;
-
 export interface AppShellProps {
   api?: CoreApi;
   /** `undefined`: no data source yet; `null`: the courses failed to load. */
   courses: PackSummary[] | null | undefined;
   mock?: ConsentSettingsProps;
+  simulateAi?: boolean;
 }
 
-export function AppShell({ api, courses, mock }: AppShellProps) {
+export function AppShell({ api, courses, mock, simulateAi = false }: AppShellProps) {
   const intl = useIntl();
   const colorMode = useColorMode();
   const [selectedId, setSelectedId] = useState<string>();
   const selected = courses?.find((course) => course.id === selectedId) ?? courses?.[0];
+  const [exerciseIds, setExerciseIds] = useState<Record<string, string>>({});
+  const exercise = selected?.exercises.find(({ id }) => id === exerciseIds[selected.id])
+    ?? selected?.exercises[0];
   const paneRefs = useRef<(HTMLElement | null)[]>([]);
   const contentIndex = PANES.findIndex((pane) => pane.landmark === "main");
 
@@ -54,8 +56,18 @@ export function AppShell({ api, courses, mock }: AppShellProps) {
 
   const views: Record<ViewId, ReactNode> = {
     courses: <CoursesView courses={courses} selectedId={selected?.id} onSelect={setSelectedId} />,
-    course: <CourseView key={selected?.id} api={api} course={selected} />,
-    tutor: <TutorView />,
+    course: (
+      <CourseView
+        api={api}
+        course={selected}
+        exercise={exercise}
+        onSelect={(id) => {
+          if (selected) setExerciseIds((ids) => ({ ...ids, [selected.id]: id }));
+        }}
+      />
+    ),
+    tutor: <TutorView api={api} exerciseId={exercise?.id} packLoadFailed={courses === null}
+      language={selected?.language} simulateAi={simulateAi} />,
   };
 
   return (
@@ -82,7 +94,7 @@ export function AppShell({ api, courses, mock }: AppShellProps) {
             {mock && <ConsentSettings {...mock} />}
           </div>
         </header>
-        <div className={styles.panes} style={gridTracks}>
+        <div className={styles.panes}>
           {PANES.map((pane, index) => (
             <Pane
               key={pane.id}

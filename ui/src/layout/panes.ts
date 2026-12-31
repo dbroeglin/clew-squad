@@ -9,12 +9,6 @@ export interface PaneConfig {
   view: ViewId;
   /** Landmark element, so assistive technology can jump between panes. */
   landmark: Extract<ElementType, "section" | "main" | "aside">;
-  /**
-   * Width as a CSS grid track when the panes sit side by side. Bound side panes
-   * with clamp(), not minmax(): grid grows minmax() tracks to their maximum
-   * before a 1fr track gets any space.
-   */
-  track: string;
 }
 
 /**
@@ -22,9 +16,9 @@ export interface PaneConfig {
  * views or widths here; AppShell renders whatever this lists.
  */
 export const PANES: readonly PaneConfig[] = [
-  { id: "sidebar", view: "courses", landmark: "section", track: "clamp(12rem, 22%, 18rem)" },
-  { id: "content", view: "course", landmark: "main", track: "minmax(0, 1fr)" },
-  { id: "tutor", view: "tutor", landmark: "aside", track: "clamp(14rem, 28%, 22rem)" },
+  { id: "sidebar", view: "courses", landmark: "section" },
+  { id: "content", view: "course", landmark: "main" },
+  { id: "tutor", view: "tutor", landmark: "aside" },
 ];
 
 /** Index of the pane that F6 (or Shift+F6 when `backwards`) moves focus to. */

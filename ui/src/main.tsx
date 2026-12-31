@@ -22,7 +22,7 @@ function App({ mock, mockPacks }: { mock?: ConsentSettingsProps; mockPacks?: Pac
     document.title = title;
   }, [title]);
 
-  return <AppShell api={mock?.api} courses={mockPacks} mock={mock} />;
+  return <AppShell api={mock?.api} courses={mockPacks} mock={mock} simulateAi={__CLEW_SIMULATED_AI__} />;
 }
 
 async function loadMockPacks(api: CoreApi) {
@@ -36,7 +36,10 @@ async function loadMockPacks(api: CoreApi) {
 
 async function start() {
   const sample = __CLEW_USE_MOCK__ ? await import("./api/mock/sample") : undefined;
-  const mock = sample && { api: sample.createSampleCoreApi(), inventory: sample.consentInventory };
+  const scenario = __CLEW_SIMULATED_AI__ && sample
+    ? sample.readSampleScenario(new URLSearchParams(location.search).get("tutor")) ?? "reply"
+    : null;
+  const mock = sample && { api: sample.createSampleCoreApi(scenario), inventory: sample.consentInventory };
   const mockPacks = mock && await loadMockPacks(mock.api);
   root.render(
     <I18nProvider>
