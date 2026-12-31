@@ -60,7 +60,7 @@ These rules bind every feature that shows hints or calls AI (tutor, free questio
 |---|---|
 | POL-HINT-01 | **Levels.** Hints use four levels: **L1 nudge** (which concept or result is relevant), **L2 strategy** (which method to apply), **L3 step** (the next concrete step, partially worked), **L4 near-solution** (everything except the final result and its last step). |
 | POL-HINT-02 | **No leak.** No hint, authored or AI, contains the final answer or a complete solution. The AI never writes a full solution, even when asked. |
-| POL-HINT-03 | **Authored first.** Authored hints are shown verbatim, in order, before any AI hint, with no AI call. AI hints are given only on request, after the ladder is exhausted or when there is none, and never above L4. |
+| POL-HINT-03 | **Authored first.** Authored hints are shown verbatim, in order, before any AI hint, with no AI call. In M1, an exhausted or absent ladder yields the same no-further-authored-hint outcome (FR-TUTOR-03). In the pilot, AI hints are given only on request, after the ladder is exhausted or when there is none, and never above L4. |
 | POL-HINT-04 | **Authored solutions only.** Only a pack-authored solution can be revealed, by an explicit, confirmed learner action; each reveal is logged as a learner event. |
 | POL-HINT-05 | **Provenance.** Every hint is labelled *Authored* or *AI*; a permanent note says AI hints can be wrong; learners can report a hint. |
 | POL-HINT-06 | **Provider-independent.** Compliance is enforced by the instructions the app gives the Copilot SDK (system instructions, tools), the same for every provider and model. A new provider or model needs no separate approval. Each ADR-0017 evaluation run records the provider and model used; the evaluation is re-run as a regression check whenever the provider or model changes, and a failure is fixed by changing the instructions, not by blocking the provider. |
@@ -69,7 +69,7 @@ These rules bind every feature that shows hints or calls AI (tutor, free questio
 
 | ID | Requirement | Tracked in |
 |---|---|---|
-| NFR-LOCAL-01 | **Local-first.** Content, learner data and enrichments are stored on the learner's machine and work offline. Network is needed only for AI inference, sign-in/entitlement checks, and fetching or updating packs from GitHub. | #20 (demo steps 8, 10) |
+| NFR-LOCAL-01 | **Local-first.** Content, learner data and enrichments are stored on the learner's machine and work offline. Network is needed only for AI inference, sign-in/entitlement checks, and fetching or updating packs from GitHub. | #14 (progress storage), #20 (demo steps 8, 10) |
 | NFR-LOCAL-02 | Running locally needs no extra services (no database server, no container) and no Copilot CLI install; AI uses in-app sign-in (FR-TUTOR-08, [ADR-0004](adr/0004-copilot-sdk-ai-provider.md)). | #9, #40 |
 | NFR-SIMPLE-01 | **Minimal moving parts.** Add a component (database, graph store, service) only when a requirement needs it; record the trigger in an ADR. | #2 |
 | NFR-PORT-01 | **Desktop first** (macOS, Windows, Linux) via Tauri. The shell serves the shared UI and blocks remote scripts in development and in the built app. | #6, #17 |

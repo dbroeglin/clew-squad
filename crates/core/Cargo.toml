@@ -13,10 +13,12 @@ name = "export_api_types"
 required-features = ["typegen"]
 
 [dependencies]
+async-stream = "0.3"
 clew-ai = { path = "../ai" }
 clew-content = { path = "../content" }
 clew-learner = { path = "../learner" }
 futures-core = "0.3"
+futures-util = { version = "0.3", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_yaml_ng = "0.10.0"
 tempfile = "3"
