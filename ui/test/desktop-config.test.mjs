@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { createServer } from "vite";
+import { createServer, resolveConfig } from "vite";
 
 const configUrl = new URL("../../apps/desktop/tauri.conf.json", import.meta.url);
 const config = JSON.parse(await readFile(configUrl, "utf8"));
 
-function assertLocalScriptsOnly(policy) {
+function assertLocalAssetsOnly(policy) {
   const directives = new Map(
     policy.split(";").map((directive) => {
       const [name, ...sources] = directive.trim().split(/\s+/);
@@ -15,12 +15,33 @@ function assertLocalScriptsOnly(policy) {
   );
   assert.deepEqual(directives.get("default-src"), ["'none'"]);
   assert.deepEqual(directives.get("script-src"), ["'self'"]);
+  assert.deepEqual(directives.get("style-src"), ["'self'"]);
+  assert.deepEqual(directives.get("font-src"), ["'self'"]);
   assert.equal(directives.has("script-src-elem"), false);
   assert.equal(directives.has("script-src-attr"), false);
+  assert.equal(directives.has("style-src-elem"), false);
+  assert.equal(directives.has("style-src-attr"), false);
 }
 
-test("the built desktop app allows only local scripts", () => {
-  assertLocalScriptsOnly(config.app.security.csp);
+test("the built desktop app permits only same-origin scripts, styles and fonts", () => {
+  assertLocalAssetsOnly(config.app.security.csp);
+});
+
+test("the sample API is opt-in and cannot be selected in any static build", async () => {
+  const previous = process.env.VITE_CLEW_MOCK;
+  try {
+    delete process.env.VITE_CLEW_MOCK;
+    assert.equal((await resolveConfig({ mode: "desktop" }, "serve")).define.__CLEW_USE_MOCK__, "false");
+    process.env.VITE_CLEW_MOCK = "true";
+    assert.equal((await resolveConfig({ mode: "desktop" }, "serve")).define.__CLEW_USE_MOCK__, "true");
+    assert.equal((await resolveConfig({ mode: "mock" }, "serve")).define.__CLEW_USE_MOCK__, "true");
+    for (const mode of ["mock", "desktop"]) {
+      assert.equal((await resolveConfig({ mode }, "build", mode, "development")).define.__CLEW_USE_MOCK__, "false");
+    }
+  } finally {
+    if (previous === undefined) delete process.env.VITE_CLEW_MOCK;
+    else process.env.VITE_CLEW_MOCK = previous;
+  }
 });
 
 test("the desktop CSP allows connections only to Tauri IPC", () => {
@@ -58,9 +79,24 @@ test("Vite sends the desktop CSP when serving the dev webview", async () => {
     assert.equal(response.status, 200);
     const policy = response.headers.get("content-security-policy");
     assert.ok(policy, "the externally served dev document must carry a CSP header");
-    assertLocalScriptsOnly(policy);
+    assertLocalAssetsOnly(policy);
     const page = await response.text();
     assert.doesNotMatch(page, /<script\b(?![^>]*\bsrc=)[^>]*>/i);
+    const path = new URL("/src/markdown/MarkdownContent.module.css", response.url);
+    const module = await (await fetch(`${path}?import`)).text();
+    assert.match(module, /createElement\("link"\)/);
+    assert.match(module, /export default/);
+    assert.doesNotMatch(module, /__vite__updateStyle/);
+    const stylesheet = await fetch(`${path}?direct`);
+    assert.match(stylesheet.headers.get("content-type"), /^text\/css\b/);
+    const css = await stylesheet.text();
+    assert.match(css, /@font-face\s*{/);
+    const localFont = /url\(([^)]+\.woff2)\)/.exec(css)?.[1];
+    assert.ok(localFont);
+    const font = await fetch(new URL(localFont, stylesheet.url));
+    assert.equal(new URL(font.url).origin, new URL(response.url).origin);
+    assert.equal(font.status, 200);
+    assert.equal(Buffer.from(await font.arrayBuffer()).subarray(0, 4).toString(), "wOF2");
   } finally {
     await server.close();
   }

@@ -1,15 +1,14 @@
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
 
-use chrono::{DateTime, Utc};
 use clew_learner::{
     Event, ExerciseProgress, HintLevel, HintProvenance, ProgressEvent, ProgressStore,
     ReplayWarning, ShownHint,
 };
 use serde_json::{Value, json};
 use tempfile::tempdir;
+use time::OffsetDateTime;
 
 const EXERCISE: &str = "sample:exercise-1";
 
@@ -20,12 +19,12 @@ fn event_file(root: &Path, device: &str, month: &str) -> PathBuf {
         .join(format!("{month}.jsonl"))
 }
 
+fn month(timestamp: OffsetDateTime) -> String {
+    format!("{:04}-{:02}", timestamp.year(), u8::from(timestamp.month()))
+}
+
 fn recorded_file(root: &Path, event: &Event) -> PathBuf {
-    event_file(
-        root,
-        &event.device_id,
-        &event.timestamp.format("%Y-%m").to_string(),
-    )
+    event_file(root, &event.device_id, &month(event.timestamp))
 }
 
 #[test]
@@ -56,7 +55,7 @@ fn persists_only_event_metadata_and_restores_progress_with_a_new_store() {
         assert!(contents.ends_with('\n'));
         let expected = json!({
             "id": record.id.to_string(),
-            "timestamp": record.timestamp,
+            "timestamp": serde_json::to_value(&record).unwrap()["timestamp"],
             "deviceId": "desktop",
             "exerciseId": EXERCISE,
             "event": event,
@@ -101,6 +100,40 @@ fn fixture(device: &str, suffix: u8, timestamp: &str, event: Value) -> String {
 fn write_file(path: &Path, contents: impl AsRef<[u8]>) {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(path, contents).unwrap();
+}
+
+#[test]
+fn legacy_json_lines_round_trip_without_changing_bytes() {
+    let dir = tempdir().unwrap();
+    let lines = [
+        r#"{"id":"01JGFJJZ000000000000000001","timestamp":"2026-12-01T00:00:00Z","deviceId":"desktop","exerciseId":"sample:exercise-1","event":{"kind":"opened"}}"#,
+        r#"{"id":"01JGFJJZ000000000000000002","timestamp":"2026-12-01T00:00:00.100Z","deviceId":"desktop","exerciseId":"sample:exercise-1","event":{"kind":"opened"}}"#,
+        r#"{"id":"01JGFJJZ000000000000000003","timestamp":"2026-12-01T00:00:00.123400Z","deviceId":"desktop","exerciseId":"sample:exercise-1","event":{"kind":"opened"}}"#,
+        r#"{"id":"01JGFJJZ000000000000000004","timestamp":"2026-12-01T00:00:00.123456700Z","deviceId":"desktop","exerciseId":"sample:exercise-1","event":{"kind":"opened"}}"#,
+    ];
+    let original = format!("{}\n", lines.join("\n"));
+    let path = event_file(dir.path(), "desktop", "2026-12");
+    write_file(&path, &original);
+
+    let log = ProgressStore::new(dir.path(), "desktop")
+        .unwrap()
+        .load()
+        .unwrap();
+    assert!(log.warnings.is_empty());
+    assert_eq!(
+        log.events
+            .iter()
+            .map(|event| event.timestamp.nanosecond())
+            .collect::<Vec<_>>(),
+        [0, 100_000_000, 123_400_000, 123_456_700]
+    );
+    let mut rewritten = Vec::new();
+    for event in log.events {
+        serde_json::to_writer(&mut rewritten, &event).unwrap();
+        rewritten.push(b'\n');
+    }
+    assert_eq!(rewritten, original.as_bytes());
+    assert_eq!(fs::read(path).unwrap(), original.as_bytes());
 }
 
 #[test]
@@ -187,13 +220,7 @@ fn reports_a_corrupt_final_line_without_hiding_good_records_or_rewriting_the_log
         }]
     );
     if recorded_file(dir.path(), &completed)
-        == event_file(
-            dir.path(),
-            "desktop",
-            &DateTime::<Utc>::from(SystemTime::now())
-                .format("%Y-%m")
-                .to_string(),
-        )
+        == event_file(dir.path(), "desktop", &month(OffsetDateTime::now_utc()))
     {
         let err = store.record(EXERCISE, ProgressEvent::Opened).unwrap_err();
         assert_eq!(err.kind(), ErrorKind::InvalidData);
@@ -216,4 +243,22 @@ fn fails_on_interior_corruption_instead_of_returning_partial_progress() {
     let err = store.load().unwrap_err();
     assert_eq!(err.kind(), ErrorKind::InvalidData);
     assert!(err.to_string().contains(&format!("{}:2", path.display())));
+}
+
+#[test]
+fn malformed_timestamp_separator_is_reported_as_corruption() {
+    let dir = tempdir().unwrap();
+    let path = event_file(dir.path(), "desktop", "2026-12");
+    let malformed = fixture(
+        "desktop",
+        1,
+        "2026-12-01X00:00:00Z",
+        json!({"kind": "opened"}),
+    );
+    write_file(&path, format!("{malformed}\n"));
+
+    let store = ProgressStore::new(dir.path(), "desktop").unwrap();
+    let log = store.load().unwrap();
+    assert!(log.events.is_empty());
+    assert_eq!(log.warnings, [ReplayWarning { path, line: 1 }]);
 }

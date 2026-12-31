@@ -40,8 +40,12 @@ in English or French ([i18n guidelines](docs/engineering/i18n.md)). Run
 To open the same UI in the desktop app (NFR-PORT-01), install the
 [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS,
 then run `pnpm tauri dev` from `ui/`. Desktop dev binds Vite to `127.0.0.1:1420`
-and uses full-page reloads in place of React Fast Refresh, whose inline script
-would be blocked by the desktop content security policy.
+and loads CSS as local stylesheets. See [Desktop CSP and styling](docs/architecture.md#desktop-csp-and-styling)
+for the policy, styling rules and console smoke check.
+
+Run `VITE_CLEW_MOCK=true pnpm tauri dev` from `ui/` to preview the sample
+exercise in the desktop app without a backend. The mock opt-in is ignored by
+static and release builds.
 
 For a Rust-only debug build without the dev server, first run `pnpm build` in
 `ui/`, then run `cargo run -p clew-desktop --features custom-protocol` from the
