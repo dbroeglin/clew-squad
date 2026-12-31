@@ -11,9 +11,11 @@ use crate::dto::ExerciseId;
 const INVENTORY: &str = include_str!("../../../../docs/privacy/ai-data-inventory.md");
 
 fn field_table() -> Vec<&'static str> {
-    let (_, section) = INVENTORY.split_once("## Fields per feature\n").unwrap();
-    section
-        .lines()
+    let mut lines = INVENTORY.lines();
+    lines
+        .find(|line| *line == "## Fields per feature")
+        .expect("inventory must have a Fields per feature section");
+    lines
         .skip_while(|line| line.trim().is_empty())
         .take_while(|line| line.starts_with('|'))
         .collect()
