@@ -13,6 +13,10 @@ updates:
     directory: /ui
     schedule:
       interval: weekly
+    ignore:
+      # Remove once typescript-eslint supports the next TypeScript major.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
     groups:
       ui:
         patterns: ['*']
