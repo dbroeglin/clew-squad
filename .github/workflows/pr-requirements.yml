@@ -1,0 +1,34 @@
+name: PR requirements
+
+# docs/engineering/requirements-workflow.md: every PR cites requirement IDs
+# or says "Engineering enabler".
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions: {}
+
+concurrency:
+  group: pr-requirements-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  requirement-ids:
+    name: Requirement IDs cited
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Check the PR description
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          # Ignore the template's HTML comments, which contain example IDs.
+          body="$(printf '%s' "$BODY" | perl -0pe 's/<!--.*?-->//gs')"
+          if printf '%s' "$body" | grep -Eq '\b(FR|NFR|POL|PILOT)-[A-Z0-9]+(-[A-Z0-9]+)*\b' \
+            || printf '%s' "$body" | grep -Eiq 'engineering enabler'; then
+            echo "Requirement reference found."
+          else
+            echo "::error::Cite the requirement IDs (FR-*, NFR-*, POL-*, PILOT-*) this PR implements, or write \"Engineering enabler\", under Requirements in the PR description. See docs/engineering/requirements-workflow.md."
+            exit 1
+          fi
