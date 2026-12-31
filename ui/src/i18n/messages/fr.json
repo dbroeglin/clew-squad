@@ -14,6 +14,8 @@
   "courses.empty": "Aucun cours pour l’instant.",
   "courses.loadError": "Impossible de charger les cours.",
   "course.none": "Sélectionnez un cours pour voir ses exercices.",
+  "exercise.loading": "Chargement de l’exercice…",
+  "exercise.loadError": "Impossible de charger l’exercice.",
   "tutor.placeholder": "Votre tuteur apparaîtra ici lorsque vous travaillerez sur un exercice.",
   "settings.theme.label": "Thème",
   "settings.theme.auto": "Suivre le système",

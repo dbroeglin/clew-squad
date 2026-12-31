@@ -157,6 +157,15 @@ The solution file holds the hint ladder (`### Indice 1 <!-- id=hint-1 level=L1 -
 - Every AI call passes the consent check and is built from the fields listed in the versioned [AI data inventory](privacy/ai-data-inventory.md); payload tests enforce it ([ADR-0014](adr/0014-cloud-ai-consent-gate.md)).
 - Spike #1 packaging exit criteria remain **UNVERIFIED**: signed and notarised macOS desktop build (deferred pending Apple Developer ID), and Windows and Linux builds that run a hint. GitHub documents Auto-only selection for Copilot Free and Student; actual SDK access, model catalogues and limits are **UNVERIFIED**. Inference with an in-app sign-in token is **UNVERIFIED** until that sign-in exists. In-app sign-in is #9 and BYOK is tracked in epic #40.
 
+### Exercise Markdown
+
+The shared renderer parses GitHub Flavored Markdown, drops raw HTML (including
+pack annotations), and renders only closed math delimiters with KaTeX. It uses
+visible MathML rather than KaTeX's HTML layout so the same structure is available
+to the browser and assistive technology (FR-CONTENT-02, FR-TUTOR-11, NFR-A11Y-02).
+STIX Two Math is bundled locally. Desktop CSP allows same-origin fonts
+(`font-src 'self'`) but not remote fonts, remote styles or inline styles.
+
 ## 8. Contract tests and local server hardening
 
 - `CoreApi` is the M1 boundary for listing packs, reading exercises, requesting hints, recording progress and managing consent. Packs list the exercise IDs needed to open their Markdown. Progress writes refer to those same stable IDs (ADR-0013); the learner store owns timestamps and persistence. Consent status reports the current inventory version, and a grant must name the version shown to the learner (ADR-0014).

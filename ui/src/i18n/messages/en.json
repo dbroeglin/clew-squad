@@ -14,6 +14,8 @@
   "courses.empty": "No courses yet.",
   "courses.loadError": "Could not load the courses.",
   "course.none": "Select a course to see its exercises.",
+  "exercise.loading": "Loading exercise…",
+  "exercise.loadError": "Could not load the exercise.",
   "tutor.placeholder": "Your tutor will appear here when you work on an exercise.",
   "settings.theme.label": "Theme",
   "settings.theme.auto": "Follow system",

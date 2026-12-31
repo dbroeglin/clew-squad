@@ -1,0 +1,71 @@
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createServer } from "vite";
+
+let server;
+let MarkdownContent;
+let createSampleCoreApi;
+
+before(async () => {
+  server = await createServer({
+    optimizeDeps: { noDiscovery: true, include: [] },
+    server: { middlewareMode: true, ws: false, watch: null },
+  });
+  ({ MarkdownContent } = await server.ssrLoadModule("/src/markdown/MarkdownContent.tsx"));
+  ({ createSampleCoreApi } = await server.ssrLoadModule("/src/api/mock/sample.ts"));
+});
+
+after(async () => { await server?.close(); });
+
+function render(markdown) {
+  return renderToStaticMarkup(createElement(MarkdownContent, { markdown }));
+}
+
+test("the sample exercise snapshot contains every formula in reading order", async (t) => {
+  const api = createSampleCoreApi();
+  const [{ exercises: [{ id }] }] = await api.listPacks();
+  const { markdown } = await api.getExercise(id);
+  const html = render(markdown);
+  const formulas = [...html.matchAll(/<math\b[^>]*>[\s\S]*?<\/math>/g)].map(([math]) => math);
+  assert.equal(formulas.length, 12);
+  assert.equal(formulas.filter((math) => math.includes('display="block"')).length, 1);
+  assert.match(formulas[0], /<mfrac>.*<mtable.*<\/mtable>/);
+  assert.equal([...formulas[0].matchAll(/<mtd>/g)].length, 9);
+  assert.match(formulas[1], />ℝ<\/mi>/);
+  assert.doesNotMatch(html, /aria-hidden|\sstyle=|katex-error|id=q[123]/);
+  // The MathML is the accessible output; snapshot it without Vite's CSS identifiers.
+  t.assert.snapshot(html.slice(html.indexOf(">") + 1, -"</div>".length));
+});
+
+test("raw HTML, comments, unsafe URLs and TeX HTML commands do not produce active markup", () => {
+  const html = render(String.raw`# Safe <!-- hidden annotation -->
+
+<script>window.executed = true</script>
+
+Text <img src="/spy" onerror="window.executed = true"> [unsafe](javascript:alert%281%29).
+See [example **label**](https://example.invalid/page).
+
+![Diagram](https://example.invalid/spy)
+
+$\href{javascript:alert(1)}{link}$ and $\htmlClass{bad}{text}$`);
+  assert.match(html, /<h1>Safe\s*<\/h1>/);
+  assert.match(html, /Diagram/);
+  assert.match(html, /example <strong>label<\/strong>/);
+  assert.doesNotMatch(html, /<script|<img|<a\b|onerror=|class="bad"|hidden annotation|window\.executed/);
+});
+
+test("an incomplete math fence stays plain until the closing delimiter arrives", () => {
+  for (const tail of ["", "\n$", "\nx + $$", "\n$$extra", "\n    $$", "\n\t$$"]) {
+    const markdown = `Keep $a$.\n\n$$\n\\frac{1}{2}${tail}`;
+    const html = render(markdown);
+    assert.equal([...html.matchAll(/<math\b/g)].length, 1, tail);
+    assert.match(html, /\$\$\n\\frac\{1\}\{2\}/);
+  }
+  assert.match(render("Keep $a$.\n\n$$\n\\frac{1}{2}\n$$"), /<math[^>]*display="block"[^>]*>.*<mfrac>/s);
+  assert.match(render("> $$\n> \\frac{1}{2}\n> $$"), /<blockquote>.*<math[^>]*display="block"/s);
+  assert.doesNotMatch(render("Incomplete $x"), /<math\b/);
+  assert.match(render("Complete $x$"), /<math\b/);
+  assert.doesNotMatch(render("```math\n$x$\n```"), /<math\b/);
+});
