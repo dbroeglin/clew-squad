@@ -17,4 +17,4 @@ Implements / changes: <!-- e.g. FR-TUTOR-12, NFR-PRIV-02, POL-HINT-04 — or "En
 
 ## Review
 
-- [ ] Copilot review requested (`gh pr edit <N> --add-reviewer @copilot`); every thread fixed or answered, then resolved ([Git workflow](../docs/engineering/git-workflow.md#review-and-checks))
+- [ ] Copilot review requested (`gh pr edit <N> --add-reviewer @copilot`); every thread fixed or answered, then resolved ([Git workflow](https://github.com/dbroeglin/clew-squad/blob/main/docs/engineering/git-workflow.md#review-and-checks))
