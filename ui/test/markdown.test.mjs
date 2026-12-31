@@ -101,6 +101,23 @@ test("blockquote-prefixed blank lines and following blocks close streamed paragr
   assert.doesNotMatch(tail, /Heading|Tail/);
 });
 
+test("tutor announcements resolve reference labels without reading footnote bodies as reply paragraphs", () => {
+  const markdown = [
+    "Use the [diagram][guide] ![overview][image] with the note[^detail].",
+    "[guide]: https://example.com/guide",
+    "[image]: https://example.com/image.png",
+    "[^detail]: Footnote detail.",
+    "Trailing text.",
+  ].join("\n\n");
+  for (const announce of ["completed-paragraphs", "finished-reply"]) {
+    const streaming = announce === "completed-paragraphs";
+    const html = render(markdown, { announce, streaming });
+    assert.match(html, /Use the diagram overview with the note<sup>1<\/sup>\./);
+    assert.doesNotMatch(html, /Footnote detail|<section|<a\b|<img\b/);
+    assert.equal(html.includes("Trailing text."), !streaming);
+  }
+});
+
 test("the tutor preview fixtures reach the intended CoreApi outcomes", async () => {
   async function collect(events) {
     const result = [];

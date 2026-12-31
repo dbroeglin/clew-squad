@@ -5,12 +5,12 @@ import type { Root as HtmlRoot } from "hast";
 import type {} from "remark-parse";
 import type { PluggableList, Plugin } from "unified";
 import type { State, Tokenizer } from "micromark-util-types";
-import Markdown, { type Components, type ExtraProps } from "react-markdown";
+import Markdown, { type AllowElement, type Components, type ExtraProps } from "react-markdown";
 import { useIntl } from "react-intl";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
-import { EXIT, visit } from "unist-util-visit";
+import { EXIT, SKIP, visit } from "unist-util-visit";
 import { mathVariantText } from "./mathVariants";
 import styles from "./MarkdownContent.module.css";
 
@@ -95,8 +95,14 @@ const checkMathFences: Plugin<[], Root> = function () {
 const announceParagraphs: Plugin<[{ complete: boolean }], Root> = ({ complete }) => (tree, file) => {
   const markdown = String(file);
   const blocks: Root["children"] = [];
+  const definitions: Root["children"] = [];
+  visit(tree, (node) => {
+    if (node.type === "definition" || node.type === "footnoteDefinition") definitions.push(node);
+  });
+
   const closedBlocks = new Set<Nodes>();
   visit(tree, (node, index, parent) => {
+    if (node.type === "footnoteDefinition") return SKIP;
     // A following sibling also closes paragraphs nested inside this block.
     if (parent && (closedBlocks.has(parent) || (index !== undefined && index + 1 < parent.children.length))) {
       closedBlocks.add(node);
@@ -114,11 +120,18 @@ const announceParagraphs: Plugin<[{ complete: boolean }], Root> = ({ complete })
       return EXIT;
     }
   });
-  tree.children = blocks;
+  tree.children = [...blocks, ...definitions];
 };
+
+const allowAnnouncementElement: AllowElement = (element) => element.properties.dataFootnotes !== true;
 
 function LinkLabel({ children }: { children?: ReactNode }) {
   return children;
+}
+
+function ImageAlt({ alt }: ComponentPropsWithoutRef<"img">) {
+  // Pack v0 has no image assets. Preserve alt text without fetching remote images.
+  return alt;
 }
 
 function FootnoteLink({ node, href, children, ...props }: ComponentPropsWithoutRef<"a"> & ExtraProps) {
@@ -171,14 +184,14 @@ export function MarkdownContent({ markdown, headings, streaming = false, announc
   if (announce) remarkPlugins.push([announceParagraphs, { complete: announce === "finished-reply" }]);
   const components: Components = {
     a: announce ? LinkLabel : FootnoteLink,
-    // Pack v0 has no image assets. Preserve alt text without fetching remote images.
-    img: ({ alt }) => alt,
+    img: ImageAlt,
     ...headings,
   };
   return (
     <div className={styles.markdown}>
       <Markdown
         skipHtml
+        allowElement={announce ? allowAnnouncementElement : undefined}
         components={components}
         remarkPlugins={remarkPlugins}
         remarkRehypeOptions={{
