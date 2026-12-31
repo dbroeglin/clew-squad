@@ -31,6 +31,9 @@
     "active": true,
     "targets": ["app"],
     "icon": ["icons/128x128.png", "icons/icon.ico"],
+    "resources": {
+      "../../packs/sample-pt/": "packs/sample-pt/"
+    },
     "macOS": {
       "files": {
         "Resources/en.lproj/InfoPlist.strings": "locales/en.lproj/InfoPlist.strings",

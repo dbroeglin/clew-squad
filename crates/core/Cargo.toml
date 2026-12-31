@@ -25,6 +25,7 @@ serde = { version = "1", features = ["derive"] }
 serde_yaml_ng = "0.10.0"
 tempfile = "3"
 ts-rs = { version = "12", optional = true }
+ulid = "3"
 
 [dev-dependencies]
 serde_json = "1"

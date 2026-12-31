@@ -12,9 +12,10 @@ use clew_ai::{
 };
 use clew_content::{Exercise, Pack, load_pack};
 use clew_core::{
+    consent::{ConsentGate, INVENTORY_VERSION},
     dto::{
-        ApiError, ApiErrorCode, ExerciseId, HintEvent, HintLevel, HintMode, HintProvenance,
-        NextHintRequest,
+        ApiError, ApiErrorCode, ExerciseId, GiveConsentRequest, HintEvent, HintLevel, HintMode,
+        HintProvenance, NextHintRequest,
     },
     hints::HintService,
 };
@@ -70,16 +71,36 @@ impl Provider for Spy {
     }
 }
 
+/// A consent gate on its own profile directory.
+struct Consent {
+    gate: ConsentGate,
+    _dir: tempfile::TempDir,
+}
+
+fn consent(granted: bool) -> Consent {
+    let dir = tempfile::tempdir().unwrap();
+    let gate = ConsentGate::open(dir.path()).unwrap();
+    if granted {
+        gate.give_consent(GiveConsentRequest {
+            inventory_version: INVENTORY_VERSION,
+        })
+        .unwrap();
+    }
+    Consent { gate, _dir: dir }
+}
+
 async fn authored(service: &HintService<impl Provider>, exercise: &Exercise) -> Vec<HintEvent> {
-    collect(service.next_hint(exercise, "fr", request(HintMode::Authored), true)).await
+    let consent = consent(true);
+    collect(service.next_hint(exercise, "fr", request(HintMode::Authored), &consent.gate)).await
 }
 
 async fn ai(
     service: &HintService<impl Provider>,
     exercise: &Exercise,
-    consent: bool,
+    granted: bool,
 ) -> Vec<HintEvent> {
-    collect(service.next_hint(exercise, "fr", request(HintMode::Ai), consent)).await
+    let consent = consent(granted);
+    collect(service.next_hint(exercise, "fr", request(HintMode::Ai), &consent.gate)).await
 }
 
 #[tokio::test]
@@ -124,7 +145,8 @@ async fn an_unpolled_request_does_not_consume_a_hint() {
     let pack = sample_pack();
     let exercise = pack.exercise("ex-iterations").unwrap();
     let service = HintService::offline();
-    drop(service.next_hint(exercise, "fr", request(HintMode::Authored), false));
+    let consent = consent(false);
+    drop(service.next_hint(exercise, "fr", request(HintMode::Authored), &consent.gate));
     assert!(matches!(
         authored(&service, exercise).await.first(),
         Some(HintEvent::Chunk {
@@ -141,7 +163,9 @@ async fn dropping_an_active_ai_stream_cancels_the_provider_and_releases_the_rese
     exercise.solution.as_mut().unwrap().hints.clear();
     let spy = Spy::default();
     let service = HintService::new(spy.clone());
-    let mut active = Box::pin(service.next_hint(&exercise, "fr", request(HintMode::Ai), true));
+    let consent = consent(true);
+    let mut active =
+        Box::pin(service.next_hint(&exercise, "fr", request(HintMode::Ai), &consent.gate));
 
     assert!(matches!(active.next().await, Some(HintEvent::Chunk { .. })));
     let cancel = spy.cancel.lock().unwrap().clone().unwrap();
@@ -172,7 +196,9 @@ async fn overlapping_ai_requests_for_one_exercise_cannot_prepare_stale_history()
     exercise.solution.as_mut().unwrap().hints.clear();
     let spy = Spy::default();
     let service = HintService::new(spy.clone());
-    let mut active = Box::pin(service.next_hint(&exercise, "fr", request(HintMode::Ai), true));
+    let consent = consent(true);
+    let mut active =
+        Box::pin(service.next_hint(&exercise, "fr", request(HintMode::Ai), &consent.gate));
     let Some(HintEvent::Chunk {
         markdown: first,
         level: HintLevel::L1,
@@ -234,10 +260,12 @@ async fn ai_requests_are_refused_before_exhaustion_and_without_consent() {
     let spy = Spy::default();
     let service = HintService::new(spy.clone());
 
-    assert_eq!(
-        ai(&service, exercise, true).await,
-        error(ApiErrorCode::InvalidRequest)
-    );
+    for granted in [true, false] {
+        assert_eq!(
+            ai(&service, exercise, granted).await,
+            error(ApiErrorCode::InvalidRequest)
+        );
+    }
     for _ in 0..3 {
         authored(&service, exercise).await;
     }
@@ -341,5 +369,28 @@ async fn without_a_ladder_the_first_ai_hint_is_l1_and_provider_errors_are_typed(
     assert_eq!(
         events.last(),
         error(ApiErrorCode::NetworkUnavailable).last()
+    );
+}
+
+#[tokio::test]
+async fn withdrawing_consent_cancels_an_in_flight_ai_hint() {
+    let pack = sample_pack();
+    let mut exercise = pack.exercise("ex-iterations").unwrap().clone();
+    exercise.solution.as_mut().unwrap().hints.clear();
+    let service = HintService::new(FakeProvider::new(FakeScenario::SlowStream(
+        std::time::Duration::from_secs(60),
+    )));
+    let consent = consent(true);
+    let mut active =
+        Box::pin(service.next_hint(&exercise, "fr", request(HintMode::Ai), &consent.gate));
+    assert!(matches!(active.next().await, Some(HintEvent::Chunk { .. })));
+
+    consent.gate.withdraw_consent().unwrap();
+    assert_eq!(active.next().await, Some(HintEvent::Cancelled));
+    assert_eq!(active.next().await, None);
+    drop(active);
+    assert_eq!(
+        collect(service.next_hint(&exercise, "fr", request(HintMode::Ai), &consent.gate)).await,
+        error(ApiErrorCode::ConsentRequired)
     );
 }

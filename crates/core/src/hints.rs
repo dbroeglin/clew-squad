@@ -6,21 +6,22 @@ use std::{
 };
 
 use async_stream::stream;
-use clew_ai::{
-    CancellationToken, CompletionEvent, FakeProvider, HintExercise, HintRequest, PriorHint,
-    Provider, ProviderError,
-};
+use clew_ai::{CompletionEvent, FakeProvider, PriorHint, Provider, ProviderError};
 use clew_content::Exercise;
 use futures_core::Stream;
 use futures_util::StreamExt;
 
-use crate::dto::{ApiError, ApiErrorCode, HintEvent, HintLevel, HintMode, NextHintRequest};
+use crate::{
+    consent::{ConsentGate, HintInput},
+    dto::{self, ApiError, ApiErrorCode, HintEvent, HintLevel, HintMode, NextHintRequest},
+};
 
 /// Hint state for one learner session, shared by every intent.
 ///
 /// Authored requests return the next authored hint verbatim and never call the
-/// provider. AI requests follow the hint stream contract and go to `P`; M1
-/// builds this service with [`FakeProvider`] only, so no live inference runs.
+/// provider. AI requests follow the hint stream contract and go to `P` through
+/// the [`ConsentGate`]; M1 builds this service with [`FakeProvider`] only, so no
+/// live inference runs.
 pub struct HintService<P> {
     provider: P,
     sessions: Mutex<HashMap<String, Shown>>,
@@ -59,16 +60,17 @@ impl<P: Provider> HintService<P> {
         }
     }
 
-    /// `exercise` is the resolved `request.exercise_id`. `consent` is the
-    /// caller's current cloud AI consent check (ADR-0014); authored requests
-    /// ignore it. A request dropped before its first poll changes nothing.
-    /// An overlapping AI request for the same exercise yields `InvalidRequest`.
+    /// `exercise` is the resolved `request.exercise_id`. AI requests are sent
+    /// only through `consent` (ADR-0014), which builds the payload and cancels
+    /// the request on withdrawal; authored requests never use it. A request
+    /// dropped before its first poll changes nothing. An overlapping AI
+    /// request for the same exercise yields `InvalidRequest`.
     pub fn next_hint<'a>(
         &'a self,
         exercise: &'a Exercise,
         pack_language: &'a str,
         request: NextHintRequest,
-        consent: bool,
+        consent: &'a ConsentGate,
     ) -> impl Stream<Item = HintEvent> + Send + 'a {
         stream! {
             let key = request.exercise_id.0;
@@ -102,27 +104,47 @@ impl<P: Provider> HintService<P> {
                         let mut sessions = self.lock();
                         let shown = sessions.entry(key.clone()).or_default();
                         if shown.authored < ladder.len() || shown.ai_in_flight {
-                            Err(ApiErrorCode::InvalidRequest)
-                        } else if !consent {
-                            Err(ApiErrorCode::ConsentRequired)
+                            Err(ApiError { code: ApiErrorCode::InvalidRequest })
                         } else {
-                            let payload = ai_request(&key, exercise, pack_language, request.reply_language, shown);
-                            shown.ai_in_flight = true;
-                            Ok(payload)
+                            let (hint_level, history) = ai_history(ladder, shown);
+                            let input_exercise = dto::Exercise {
+                                id: dto::ExerciseId(key.clone()),
+                                title: exercise.title.clone(),
+                                language: pack_language.to_owned(),
+                                markdown: format!("# {}\n\n{}", exercise.title, exercise_markdown(exercise)),
+                                completed: false,
+                            };
+                            let authored_ladder: Vec<_> = ladder.iter().map(|hint| hint.body.clone()).collect();
+                            let authored_solution = exercise
+                                .solution
+                                .as_ref()
+                                .and_then(|s| s.authored.as_ref())
+                                .map_or("", |s| s.body.as_str());
+                            consent
+                                .dispatch_hint(&self.provider, HintInput {
+                                    exercise: &input_exercise,
+                                    reply_language: request.reply_language.as_deref(),
+                                    level: hint_level,
+                                    history: &history,
+                                    authored_ladder: &authored_ladder,
+                                    authored_solution,
+                                    learner_message: None,
+                                })
+                                .map(|completion| {
+                                    shown.ai_in_flight = true;
+                                    (hint_level, completion)
+                                })
                         }
                     };
-                    let (hint_level, payload) = match prepared {
+                    let (hint_level, mut completion) = match prepared {
                         Ok(prepared) => prepared,
-                        Err(code) => {
-                            yield error(code);
+                        Err(error) => {
+                            yield HintEvent::Error { error };
                             return;
                         }
                     };
                     let reservation = AiReservation { service: self, key: &key };
                     let terminal = {
-                        let cancel = CancellationToken::new();
-                        let mut completion = self.provider.complete(payload, cancel.clone());
-                        let _cancel_on_drop = cancel.drop_guard();
                         let mut markdown = String::new();
                         loop {
                             match completion.next().await {
@@ -163,18 +185,8 @@ impl<P: Provider> HintService<P> {
 }
 
 /// An extra AI hint goes one level above the last shown hint, capped at L4
-/// (ADR-0017). The payload holds only the inventory v3 hint fields.
-fn ai_request(
-    id: &str,
-    exercise: &Exercise,
-    pack_language: &str,
-    reply_language: Option<String>,
-    shown: &Shown,
-) -> (HintLevel, HintRequest) {
-    let ladder = exercise
-        .solution
-        .as_ref()
-        .map_or(&[][..], |s| s.hints.as_slice());
+/// (ADR-0017). History holds the authored hints shown, then the AI hints.
+fn ai_history(ladder: &[clew_content::Hint], shown: &Shown) -> (HintLevel, Vec<PriorHint>) {
     let authored = ladder[..shown.authored].iter().map(|hint| {
         (
             hint.body.clone(),
@@ -193,48 +205,27 @@ fn ai_request(
         Some(HintLevel::L2) => HintLevel::L3,
         Some(HintLevel::L3 | HintLevel::L4) => HintLevel::L4,
     };
-    let markdown = std::iter::once(format!(
-        "# {}\n\n{}",
-        exercise.title,
-        exercise.statement.trim_matches('\n')
-    ))
-    .chain(
-        exercise
-            .parts
-            .iter()
-            .map(|part| format!("## {}\n\n{}", part.title, part.body.trim_matches('\n'))),
-    )
-    .collect::<Vec<_>>()
-    .join("\n\n");
-    let payload = HintRequest {
-        exercise: HintExercise {
-            id: id.to_owned(),
+    let history = history
+        .into_iter()
+        .map(|(markdown, _, provenance)| PriorHint {
             markdown,
-        },
-        pack_language: pack_language.to_owned(),
-        reply_language: reply_language.unwrap_or_else(|| pack_language.to_owned()),
-        hint_level: match hint_level {
-            HintLevel::L1 => clew_ai::HintLevel::L1,
-            HintLevel::L2 => clew_ai::HintLevel::L2,
-            HintLevel::L3 => clew_ai::HintLevel::L3,
-            HintLevel::L4 => clew_ai::HintLevel::L4,
-        },
-        hint_history: history
-            .into_iter()
-            .map(|(markdown, _, provenance)| PriorHint {
-                markdown,
-                provenance,
-            })
-            .collect(),
-        authored_ladder: ladder.iter().map(|hint| hint.body.clone()).collect(),
-        authored_solution: exercise
-            .solution
-            .as_ref()
-            .and_then(|s| s.authored.as_ref())
-            .map_or_else(String::new, |s| s.body.clone()),
-        learner_message: None,
-    };
-    (hint_level, payload)
+            provenance,
+        })
+        .collect();
+    (hint_level, history)
+}
+
+/// The exercise Markdown after its title: the statement, then each part.
+pub(crate) fn exercise_markdown(exercise: &Exercise) -> String {
+    std::iter::once(exercise.statement.trim_matches('\n').to_owned())
+        .chain(
+            exercise
+                .parts
+                .iter()
+                .map(|part| format!("## {}\n\n{}", part.title, part.body.trim_matches('\n'))),
+        )
+        .collect::<Vec<_>>()
+        .join("\n\n")
 }
 
 fn level(level: clew_content::HintLevel) -> HintLevel {
