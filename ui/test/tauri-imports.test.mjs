@@ -14,8 +14,10 @@ test("ESLint bans literal Tauri imports and re-exports outside the Tauri adapter
     ['export import Tauri = require("@tauri-apps/api");', "no-restricted-syntax"],
     ['require("@tauri-apps/plugin-dialog");', "no-restricted-syntax"],
   ]) {
-    const [{ messages }] = await eslint.lintText(source, { filePath: "src/api/mock/probe.ts" });
-    assert.ok(messages.some(message => message.ruleId === ruleId), source);
+    for (const filePath of ["src/api/mock/probe.ts", "tests/tauri/probe.ts"]) {
+      const [{ messages }] = await eslint.lintText(source, { filePath });
+      assert.ok(messages.some(message => message.ruleId === ruleId), `${filePath}: ${source}`);
+    }
   }
 
   const [{ messages }] = await eslint.lintText('import "@tauri-apps/api";', {

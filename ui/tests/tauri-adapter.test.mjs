@@ -5,9 +5,9 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { after, before, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { build } from "vite";
 import { createTauriCoreApi } from "../src/api/tauri/tauri-core-api.ts";
+import { clearMocks, mockIPC } from "../src/api/tauri/test-support.ts";
 import { coreApiContract } from "./core-api-contract.ts";
 
 const repoRoot = fileURLToPath(new URL("../..", import.meta.url));

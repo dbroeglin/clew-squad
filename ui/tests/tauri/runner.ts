@@ -1,8 +1,8 @@
 // Runs in the contract_desktop example's webview (apps/desktop/examples):
 // the shared CoreApi contract suite through the real Tauri adapter, commands,
 // capabilities and CSP. Reports one JSON line through `contract_report`.
-import { invoke } from "@tauri-apps/api/core";
 import { createTauriCoreApi } from "../../src/api/tauri/tauri-core-api.ts";
+import { invoke } from "../../src/api/tauri/test-support.ts";
 import { contractData, coreApiContract } from "../core-api-contract.ts";
 
 const violations: string[] = [];

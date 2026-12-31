@@ -22,8 +22,7 @@ export default defineConfig([
     languageOptions: { globals: globals.node },
   },
   {
-    // The adapter and its tests.
-    ignores: ["src/api/tauri/**", "tests/tauri/**", "tests/tauri-adapter.test.mjs"],
+    ignores: ["src/api/tauri/**"],
     rules: {
       "no-restricted-imports": ["error", {
         patterns: [{ group: ["@tauri-apps/*"], message: tauriBoundary }],
