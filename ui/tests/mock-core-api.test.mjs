@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createMockCoreApi } from "../src/api/mock/core-api.ts";
+import { createMockCoreApi, mockConsentStorageKey } from "../src/api/mock/core-api.ts";
 import { contractData, coreApiContract } from "./core-api-contract.ts";
 
 function createFixture(scenario, { levels = ["l1", "l2"], consentStorage, inventoryVersion = 3 } = {}) {
@@ -125,6 +125,57 @@ test("withdrawing consent cancels an active simulated AI hint", { timeout: 1_000
   } finally {
     dispose();
   }
+});
+
+test("a queued cross-window withdrawal cancels the old stream even after re-grant", async () => {
+  const records = new Map();
+  const storage = {
+    getItem: key => records.get(key) ?? null,
+    setItem: (key, value) => records.set(key, value),
+    removeItem: key => records.delete(key),
+  };
+  const { api } = createFixture("normal", { consentStorage: storage });
+  const otherWindow = createFixture("normal", { consentStorage: storage }).api;
+  const request = { exerciseId: contractData.aiExercise.id, mode: "ai", replyLanguage: null };
+  await otherWindow.giveConsent({ inventoryVersion: 3 });
+  const stream = api.nextHint(request)[Symbol.asyncIterator]();
+  assert.equal((await stream.next()).value.provenance, "ai");
+
+  await otherWindow.withdrawConsent();
+  await otherWindow.giveConsent({ inventoryVersion: 3 });
+  api.observeConsentStorageChange(null);
+  assert.equal((await api.consentStatus()).granted, true);
+  assert.deepEqual((await stream.next()).value, { kind: "cancelled" });
+  assert.equal((await Array.fromAsync(api.nextHint(request))).at(-1).kind, "end");
+});
+
+test("a failed withdrawal blocks AI until storage removal can be retried", async () => {
+  const records = new Map();
+  const failure = new Error("storage removal failed");
+  let canRemove = false;
+  const { api } = createFixture("normal", { consentStorage: {
+    getItem: key => records.get(key) ?? null,
+    setItem: (key, value) => records.set(key, value),
+    removeItem: key => {
+      if (!canRemove) throw failure;
+      records.delete(key);
+    },
+  } });
+  const request = { exerciseId: contractData.aiExercise.id, mode: "ai", replyLanguage: null };
+  await api.giveConsent({ inventoryVersion: 3 });
+
+  await assert.rejects(api.withdrawConsent(), error => error === failure);
+  assert.equal(records.get(mockConsentStorageKey), "3");
+  assert.equal((await api.consentStatus()).granted, false);
+  assert.deepEqual(await Array.fromAsync(api.nextHint(request)), [
+    { kind: "error", error: { code: "consentRequired" } },
+  ]);
+
+  canRemove = true;
+  assert.equal((await api.withdrawConsent()).granted, false);
+  assert.equal(records.has(mockConsentStorageKey), false);
+  records.set(mockConsentStorageKey, "3");
+  assert.equal((await api.consentStatus()).granted, true);
 });
 
 test("authored hints at the same level are shown in ladder order before AI is allowed", async () => {

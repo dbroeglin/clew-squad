@@ -1,13 +1,12 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { FormattedMessage, useIntl } from "react-intl";
-import type { CoreApi } from "../api/core-api";
 import type { ConsentStatus } from "../api/dto.generated";
-import { mockConsentStorageKey } from "../api/mock/core-api";
+import { mockConsentStorageKey, type createMockCoreApi } from "../api/mock/core-api";
 import type { readInventory } from "./inventory";
 import styles from "./ConsentSettings.module.css";
 
 export interface ConsentSettingsProps {
-  api: CoreApi;
+  api: ReturnType<typeof createMockCoreApi>;
   inventory: ReturnType<typeof readInventory>;
 }
 
@@ -52,7 +51,10 @@ export function ConsentSettings({ api, inventory }: ConsentSettingsProps) {
       }
     }
     function onStorage(event: StorageEvent) {
-      if (event.key === mockConsentStorageKey || event.key === null) void readStatus(false);
+      if (event.key !== mockConsentStorageKey && event.key !== null) return;
+      if (event.storageArea !== window.localStorage) return;
+      api.observeConsentStorageChange(event.newValue);
+      void readStatus(false);
     }
     window.addEventListener("storage", onStorage);
     void readStatus(true);
@@ -77,6 +79,19 @@ export function ConsentSettings({ api, inventory }: ConsentSettingsProps) {
       setError(next ? "grant" : "withdraw");
     } finally {
       setPending(false);
+    }
+  }
+
+  async function preview() {
+    setPreviewed(false);
+    try {
+      const current = await api.consentStatus();
+      setStatus(current);
+      setPreviewed(current.granted && current.inventoryVersion === inventory.version);
+    } catch (failure) {
+      console.error("Could not check mock consent for the simulation", failure);
+      setStatus(undefined);
+      setError("read");
     }
   }
 
@@ -131,7 +146,7 @@ export function ConsentSettings({ api, inventory }: ConsentSettingsProps) {
               granted ? "consent.withdraw" : "consent.grant"} />
           </button>
           <button type="button" className={styles.button} disabled={pending || !granted}
-            aria-describedby={statusId} onClick={() => setPreviewed(true)}>
+            aria-describedby={statusId} onClick={() => void preview()}>
             <FormattedMessage id="consent.preview" />
           </button>
         </div>

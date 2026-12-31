@@ -30,9 +30,13 @@ function hintError(code: ApiErrorCode): HintEvent {
 
 export const mockConsentStorageKey = "clew.mockConsentVersion";
 
+type MockCoreApi = CoreApi & {
+  observeConsentStorageChange(value: string | null): void;
+};
+
 export function createMockCoreApi({
   pack, exercises, inventoryVersion, consentStorage, produceAiHint, onHintStarted,
-}: MockCoreApiOptions): CoreApi {
+}: MockCoreApiOptions): MockCoreApi {
   const { id: packId, title: packTitle, language } = pack;
   const catalogue = new Map(exercises.map(({ id, title, markdown, hints }) => [
     id, { id, title, markdown, hints: hints.map(hint => ({ ...hint })) },
@@ -40,18 +44,20 @@ export function createMockCoreApi({
   const progress = new Map<string, ProgressEvent[]>();
   let grant: AbortController | null = null;
   let revocationPending = false;
+  const abortGrant = () => {
+    grant?.abort();
+    grant = null;
+  };
   const currentGrant = () => {
     if (consentStorage && !revocationPending) {
       try {
         if (consentStorage.getItem(mockConsentStorageKey) === String(inventoryVersion)) {
           grant ??= new AbortController();
         } else {
-          grant?.abort();
-          grant = null;
+          abortGrant();
         }
       } catch (failure) {
-        grant?.abort();
-        grant = null;
+        abortGrant();
         throw failure;
       }
     }
@@ -153,6 +159,10 @@ export function createMockCoreApi({
   }
 
   return {
+    observeConsentStorageChange(value) {
+      // The persisted value may already reflect a later re-grant.
+      if (value !== String(inventoryVersion)) abortGrant();
+    },
     async listPacks() {
       return [{ id: packId, title: packTitle, language, exercises: Array.from(
         catalogue.values(), ({ id, title }) => ({ id, title }),
@@ -199,8 +209,7 @@ export function createMockCoreApi({
       return consentStatus();
     },
     async withdrawConsent() {
-      grant?.abort();
-      grant = null;
+      abortGrant();
       revocationPending = true;
       consentStorage?.removeItem(mockConsentStorageKey);
       revocationPending = false;
