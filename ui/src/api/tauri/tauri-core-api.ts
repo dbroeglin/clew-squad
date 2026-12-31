@@ -19,8 +19,8 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
  * separate IPC messages, so the stream ends when the terminal event arrives,
  * or when every sent event has arrived without one (truncated).
  */
-async function* nextHint(request: NextHintRequest, signal?: AbortSignal): AsyncGenerator<HintEvent> {
-  if (signal?.aborted) {
+async function* streamHint(request: NextHintRequest, signal: AbortSignal): AsyncGenerator<HintEvent> {
+  if (signal.aborted) {
     yield cancelled;
     return;
   }
@@ -45,12 +45,24 @@ async function* nextHint(request: NextHintRequest, signal?: AbortSignal): AsyncG
       notify();
     },
   );
-  signal?.addEventListener("abort", notify, { once: true });
   let delivered = 0;
   let finished = false;
+  let cancelSent = false;
+  // Stop the producer if the command is still running. Abort sends this at
+  // once, so it reaches the shell even if the consumer never reads again.
+  const cancelStream = () => {
+    if (cancelSent || finished || reply !== undefined) return;
+    cancelSent = true;
+    invoke("cancel_hint", { stream: channel.id }).catch(() => {});
+  };
+  const onAbort = () => {
+    cancelStream();
+    notify();
+  };
+  signal.addEventListener("abort", onAbort, { once: true });
   try {
     for (;;) {
-      if (signal?.aborted) {
+      if (signal.aborted) {
         yield cancelled;
         return;
       }
@@ -74,13 +86,26 @@ async function* nextHint(request: NextHintRequest, signal?: AbortSignal): AsyncG
       });
     }
   } finally {
-    signal?.removeEventListener("abort", notify);
-    // Stop the producer if the command is still running (abort, or the
-    // consumer closed the iterator early).
-    if (!finished && reply === undefined) {
-      invoke("cancel_hint", { stream: channel.id }).catch(() => {});
-    }
+    signal.removeEventListener("abort", onAbort);
+    cancelStream();
   }
+}
+
+function nextHint(request: NextHintRequest, signal?: AbortSignal): AsyncIterable<HintEvent> {
+  return {
+    [Symbol.asyncIterator]() {
+      const close = new AbortController();
+      const stream = streamHint(request, signal ? AbortSignal.any([signal, close.signal]) : close.signal);
+      return {
+        next: () => stream.next(),
+        return: () => {
+          // Wake a pending read before the generator processes the queued return.
+          close.abort();
+          return stream.return(undefined);
+        },
+      };
+    },
+  };
 }
 
 /** `CoreApi` over Tauri IPC in the desktop app (ADR-0002). */

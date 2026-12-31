@@ -43,9 +43,10 @@ if ($Fast) {
   }
 }
 
-# The desktop crate embeds ui/dist at compile time, so Rust checks need a UI
-# build first.
-if ($runRust -and -not (Test-Path ui/dist)) { $runUi = $true }
+# The desktop crate embeds ui/dist at compile time, and its contract example
+# (built by --all-features) embeds ui/dist-contract, which the UI tests build.
+# Rust checks need both first.
+if ($runRust -and -not ((Test-Path ui/dist) -and (Test-Path ui/dist-contract))) { $runUi = $true }
 
 if ($runRust) {
   # A cargo outside rustup silently ignores rust-toolchain.toml.

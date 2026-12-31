@@ -43,9 +43,10 @@ if $fast; then
   fi
 fi
 
-# The desktop crate embeds ui/dist at compile time, so Rust checks need a UI
-# build first.
-if $run_rust && [ ! -d ui/dist ]; then run_ui=true; fi
+# The desktop crate embeds ui/dist at compile time, and its contract example
+# (built by --all-features) embeds ui/dist-contract, which the UI tests build.
+# Rust checks need both first.
+if $run_rust && { [ ! -d ui/dist ] || [ ! -d ui/dist-contract ]; }; then run_ui=true; fi
 
 step() { printf '\n==> %s\n' "$*"; }
 

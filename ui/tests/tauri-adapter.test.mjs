@@ -69,11 +69,13 @@ describe("Tauri adapter over mocked IPC", () => {
   });
 
   test("rejects a malformed event as transportFailed", async () => {
-    mockShell(async (send) => {
-      send({ ...chunk, markdown: "" });
-      return new Promise(() => {});
-    });
-    assert.deepEqual(await collect(createTauriCoreApi().nextHint(request)), [transportFailed]);
+    for (const malformed of [{ markdown: "" }, { level: "l99" }, { provenance: "unknown" }]) {
+      mockShell(async (send) => {
+        send({ ...chunk, ...malformed });
+        return new Promise(() => {});
+      });
+      assert.deepEqual(await collect(createTauriCoreApi().nextHint(request)), [transportFailed], JSON.stringify(malformed));
+    }
   });
 
   test("abort yields cancelled and cancels the stream on its channel", async () => {
@@ -91,6 +93,34 @@ describe("Tauri adapter over mocked IPC", () => {
     const [start, cancel] = calls;
     assert.equal(cancel.command, "cancel_hint");
     assert.equal(cancel.args.stream, start.args.onEvent.id);
+  });
+
+  test("abort cancels the stream even if the consumer stops reading", async () => {
+    const controller = new AbortController();
+    const calls = mockShell(async (send) => {
+      send(chunk);
+      return new Promise(() => {});
+    });
+    const events = createTauriCoreApi().nextHint(request, controller.signal)[Symbol.asyncIterator]();
+    assert.deepEqual(await events.next(), { value: chunk, done: false });
+    controller.abort();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.deepEqual(calls.map(({ command }) => command), ["next_hint", "cancel_hint"]);
+  });
+
+  test("closing the iterator during a stalled read settles it and cancels once", async () => {
+    const calls = mockShell(async (send) => {
+      send(chunk);
+      return new Promise(() => {});
+    });
+    const events = createTauriCoreApi().nextHint(request)[Symbol.asyncIterator]();
+    assert.deepEqual(await events.next(), { value: chunk, done: false });
+    const pending = events.next();
+    const closed = events.return();
+    const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error("read did not settle")), 1000));
+    assert.deepEqual(await Promise.race([pending, timeout]), { value: { kind: "cancelled" }, done: false });
+    assert.deepEqual(await Promise.race([closed, timeout]), { value: undefined, done: true });
+    assert.deepEqual(calls.map(({ command }) => command), ["next_hint", "cancel_hint"]);
   });
 
   test("does not cancel a stream that finished", async () => {
