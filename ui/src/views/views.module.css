@@ -29,6 +29,12 @@
   background-color: var(--bgColor-default);
 }
 
+.replyLabels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--base-size-4);
+}
+
 .visuallyHidden {
   position: absolute;
   width: 1px;

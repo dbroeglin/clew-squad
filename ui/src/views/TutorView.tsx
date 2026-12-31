@@ -11,8 +11,11 @@ type Reply = {
   markdown: string;
   provenance: HintProvenance;
   language: string | null;
-  finished: boolean;
+  status: "streaming" | "finished" | "interrupted";
 };
+
+type History = { replies: readonly Reply[]; exhausted: boolean };
+const emptyHistory: History = { replies: [], exhausted: false };
 
 const errorMessages: Partial<Record<ApiErrorCode, FormatjsIntl.Message["ids"]>> = {
   packLoadFailed: "tutor.packLoadFailed",
@@ -32,31 +35,55 @@ export function TutorView({ api, exerciseId, language, simulateAi = false, packL
   packLoadFailed?: boolean;
 }) {
   const intl = useIntl();
+  const [history, setHistory] = useState(() => new Map<ExerciseId, History>());
   if (packLoadFailed) {
     return <p role="alert">{intl.formatMessage({ id: "tutor.packLoadFailed" })}</p>;
   }
   if (!api || !exerciseId) {
     return <Text as="p" className={styles.muted}>{intl.formatMessage({ id: "tutor.placeholder" })}</Text>;
   }
-  return <ExerciseTutor api={api} exerciseId={exerciseId} language={language} simulateAi={simulateAi} />;
+  function updateHistory(id: ExerciseId, update: (entry: History) => History) {
+    setHistory((previous) => new Map(previous).set(id, update(previous.get(id) ?? emptyHistory)));
+  }
+
+  const { replies, exhausted } = history.get(exerciseId) ?? emptyHistory;
+  return (
+    <ExerciseTutor
+      key={exerciseId}
+      api={api}
+      exerciseId={exerciseId}
+      language={language}
+      simulateAi={simulateAi}
+      replies={replies}
+      exhausted={exhausted}
+      markExhausted={() => updateHistory(exerciseId, (entry) => ({ ...entry, exhausted: true }))}
+      saveReply={(reply) => updateHistory(exerciseId, (entry) => {
+        const replies = [...entry.replies];
+        replies[reply.id] = reply;
+        return { ...entry, replies };
+      })}
+    />
+  );
 }
 
-function ExerciseTutor({ api, exerciseId, language, simulateAi }: {
+function ExerciseTutor({ api, exerciseId, language, simulateAi, replies, exhausted, markExhausted, saveReply }: {
   api: CoreApi;
   exerciseId: ExerciseId;
   language?: string;
   simulateAi: boolean;
+  replies: readonly Reply[];
+  exhausted: boolean;
+  markExhausted(): void;
+  saveReply(reply: Reply): void;
 }) {
   const intl = useIntl();
-  const [replies, setReplies] = useState<Reply[]>([]);
+  const [announcing, setAnnouncing] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [exhausted, setExhausted] = useState(false);
   const [notice, setNotice] = useState<FormatjsIntl.Message["ids"]>();
   const [saveFailed, setSaveFailed] = useState(false);
   const [retryMode, setRetryMode] = useState<HintMode>();
   const pending = useRef<AbortController | null>(null);
-  const nextId = useRef(0);
-  const latest = replies.at(-1);
+  const latest = announcing ? replies.at(-1) : undefined;
 
   useEffect(() => () => pending.current?.abort(), []);
 
@@ -73,15 +100,9 @@ function ExerciseTutor({ api, exerciseId, language, simulateAi }: {
     let reply: Reply | undefined;
     let usageWrite: Promise<void> | undefined;
 
-    function show(value: Reply) {
-      setReplies((previous) => previous.at(-1)?.id === value.id
-        ? [...previous.slice(0, -1), value]
-        : [...previous, value]);
-    }
-
     function fail(code: ApiErrorCode) {
       if (code === "noAuthoredHint") {
-        setExhausted(true);
+        markExhausted();
       } else {
         setNotice(errorMessages[code] ?? "tutor.failed");
         if (code === "networkUnavailable" || code === "transportFailed") setRetryMode(mode);
@@ -98,20 +119,24 @@ function ExerciseTutor({ api, exerciseId, language, simulateAi }: {
               reply = { ...reply, markdown: reply.markdown + markdown };
             } else {
               reply = {
-                id: nextId.current++, markdown, provenance, finished: false,
+                id: replies.length, markdown, provenance, status: "streaming",
                 language: provenance === "authored" ? language ?? null : replyLanguage,
               };
+              setAnnouncing(true);
               usageWrite = api.recordProgress({ exerciseId, event: { kind: "hintShown", level, provenance } })
                 .catch((error: unknown) => {
                   console.error("Could not record hint usage", error);
                   if (!signal.aborted) setSaveFailed(true);
                 });
             }
-            show(reply);
+            saveReply(reply);
             continue;
           }
           case "end":
-            if (reply) show({ ...reply, finished: true });
+            if (reply) {
+              reply = { ...reply, status: "finished" };
+              saveReply(reply);
+            }
             break;
           case "error":
             fail(event.error.code);
@@ -129,6 +154,7 @@ function ExerciseTutor({ api, exerciseId, language, simulateAi }: {
         fail("transportFailed");
       }
     } finally {
+      if (reply?.status === "streaming") saveReply({ ...reply, status: "interrupted" });
       // The next authored request must see the preceding hint's progress.
       await usageWrite;
       pending.current = null;
@@ -143,9 +169,14 @@ function ExerciseTutor({ api, exerciseId, language, simulateAi }: {
       </Button>
       {replies.map((reply) => (
         <div className={styles.reply} key={reply.id}>
-          <Label>{intl.formatMessage({ id: reply.provenance === "authored" ? "tutor.authored" : "tutor.ai" })}</Label>
+          <div className={styles.replyLabels}>
+            <Label>{intl.formatMessage({ id: reply.provenance === "authored" ? "tutor.authored" : "tutor.ai" })}</Label>
+            {reply.status === "interrupted" && <Label variant="attention">
+              {intl.formatMessage({ id: "tutor.incomplete" })}
+            </Label>}
+          </div>
           <div lang={reply.language ?? undefined}>
-            <MarkdownContent markdown={reply.markdown} streaming={!reply.finished} />
+            <MarkdownContent markdown={reply.markdown} streaming={reply.status !== "finished"} />
           </div>
         </div>
       ))}
@@ -154,8 +185,8 @@ function ExerciseTutor({ api, exerciseId, language, simulateAi }: {
           <div key={latest.id} lang={latest.language ?? undefined}>
             <MarkdownContent
               markdown={latest.markdown}
-              streaming={!latest.finished}
-              announce={latest.finished ? "finished-reply" : "completed-paragraphs"}
+              streaming={latest.status !== "finished"}
+              announce={latest.status === "finished" ? "finished-reply" : "completed-paragraphs"}
             />
           </div>
         )}

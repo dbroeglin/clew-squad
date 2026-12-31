@@ -23,6 +23,7 @@
   "tutor.simulate": "Indice IA simulé",
   "tutor.authored": "Auteur",
   "tutor.ai": "IA",
+  "tutor.incomplete": "Incomplet",
   "tutor.exhausted": "Il n’y a plus d’indices de l’auteur pour cet exercice.",
   "tutor.loading": "Chargement de l’indice…",
   "tutor.quotaOrEntitlement": "Le quota d’indices IA est atteint ou votre compte n’y donne pas accès.",

@@ -1,3 +1,4 @@
+import { useId } from "react";
 import type { Math as DisplayMath } from "mdast-util-math";
 import type { Root } from "mdast";
 import type { Root as HtmlRoot } from "hast";
@@ -93,14 +94,23 @@ const checkMathFences: Plugin<[], Root> = function () {
 
 const announceParagraphs: Plugin<[{ complete: boolean }], Root> = ({ complete }) => (tree, file) => {
   const markdown = String(file);
-  const paragraphs: Root["children"] = [];
-  visit(tree, "paragraph", (node) => {
+  const blocks: Root["children"] = [];
+  visit(tree, (node) => {
+    if (node.type !== "paragraph" && node.type !== "math") return;
     const end = node.position?.end.offset;
-    if (end !== undefined && (complete || /^[ \t]*\r?\n[ \t]*\r?\n/.test(markdown.slice(end)))) {
-      paragraphs.push(node);
+    if (end !== undefined && (node.type === "math" || complete || /^[ \t]*\r?\n[ \t]*\r?\n/.test(markdown.slice(end)))) {
+      blocks.push(node);
     }
   });
-  tree.children = paragraphs;
+  tree.children = blocks;
+};
+
+const scopeFootnoteLabel: Plugin<[{ id: string }], HtmlRoot> = ({ id }) => (tree) => {
+  visit(tree, "element", (element) => {
+    // remark-rehype always emits this label ID, even with a custom clobberPrefix.
+    if (element.properties.id === "footnote-label") element.properties.id = id;
+    if (element.properties.dataFootnoteRef === true) element.properties.ariaDescribedBy = [id];
+  });
 };
 
 const prepareMathMl: Plugin<[], HtmlRoot> = () => (tree) => {
@@ -129,6 +139,7 @@ export function MarkdownContent({ markdown, headings, streaming = false, announc
   announce?: "completed-paragraphs" | "finished-reply";
 }) {
   const intl = useIntl();
+  const footnotePrefix = `user-content-${useId()}-`;
   const remarkPlugins: PluggableList = [remarkGfm, remarkMath, checkMathFences];
   if (streaming) remarkPlugins.push(keepPendingInlineMath);
   if (announce) remarkPlugins.push([announceParagraphs, { complete: announce === "finished-reply" }]);
@@ -152,11 +163,13 @@ export function MarkdownContent({ markdown, headings, streaming = false, announc
         components={components}
         remarkPlugins={remarkPlugins}
         remarkRehypeOptions={{
+          clobberPrefix: footnotePrefix,
           footnoteLabel: intl.formatMessage({ id: "markdown.footnotes" }),
           footnoteLabelProperties: { className: ["sr-only"], lang: intl.locale },
           footnoteBackLabel: intl.formatMessage({ id: "markdown.footnoteBack" }),
         }}
         rehypePlugins={[
+          [scopeFootnoteLabel, { id: `${footnotePrefix}footnote-label` }],
           [rehypeKatex, { output: "mathml", trust: false, maxSize: 10, maxExpand: 500 }],
           prepareMathMl,
         ]}

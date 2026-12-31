@@ -66,10 +66,8 @@ export function AppShell({ api, courses, mock, simulateAi = false }: AppShellPro
         }}
       />
     ),
-    tutor: courses === null
-      ? <TutorView packLoadFailed />
-      : <TutorView key={exercise?.id} api={api} exerciseId={exercise?.id}
-          language={selected?.language} simulateAi={simulateAi} />,
+    tutor: <TutorView api={api} exerciseId={exercise?.id} packLoadFailed={courses === null}
+      language={selected?.language} simulateAi={simulateAi} />,
   };
 
   return (

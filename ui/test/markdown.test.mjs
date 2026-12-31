@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { createElement } from "react";
+import { createElement, Fragment } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { IntlProvider } from "react-intl";
 import { createServer } from "vite";
@@ -60,6 +60,11 @@ test("the tutor live region exposes completed paragraphs only, including the fin
   assert.equal(render(`${partial} + 1`, options), announced);
   assert.doesNotMatch(render("```\nNot a paragraph\n\nstill code\n```", options), /still code/);
   assert.match(render(`${partial}$.`, { announce: "finished-reply" }), /Then use <span class="katex"><math/);
+  const display = "$$\n\\frac{1}{2}";
+  for (const settings of [options, { announce: "finished-reply" }]) {
+    assert.doesNotMatch(render(display, settings), /<math/);
+    assert.match(render(`${display}\n$$`, settings), /<math[^>]*display="block"[^>]*>.*<mfrac>/s);
+  }
 });
 
 test("the tutor preview fixtures reach the intended CoreApi outcomes", async () => {
@@ -158,18 +163,32 @@ test("MathML Core sees styled identifiers while math text remains speakable text
   assert.match(html, /<mtext mathvariant="italic">word<\/mtext>/);
 });
 
-test("GFM footnotes preserve accessible French reference links while authored fragments stay inert", () => {
-  const html = render("Texte[^1]. [Lien](#user-content-fn-1)\n\n[^1]: Détail.", { locale: "fr" });
-  assert.match(html, /id="footnote-label">Notes de bas de page<\/h2>/);
+test("footnotes stay accessible and point to their own Markdown instance", () => {
+  const markdown = "Texte[^1]. [Lien](#user-content-fn-1)\n\n[^1]: Détail.";
+  const html = renderToStaticMarkup(createElement(
+    IntlProvider,
+    { locale: "fr", messages: fr },
+    createElement(Fragment, null,
+      createElement(MarkdownContent, { markdown }),
+      createElement(MarkdownContent, { markdown }),
+    ),
+  ));
+  const labels = [...html.matchAll(/id="([^"]+)">Notes de bas de page<\/h2>/g)].map(([, id]) => id);
+  assert.equal(labels.length, 2);
+  assert.notEqual(labels[0], labels[1]);
   assert.doesNotMatch(html, />Footnotes</);
   const links = [...html.matchAll(/<a\b[^>]*>[^<]*<\/a>/g)].map(([link]) => link);
-  assert.equal(links.length, 2);
-  assert.match(links[0], /id="user-content-fnref-1"/);
-  assert.match(links[0], /href="#user-content-fn-1"/);
-  assert.match(links[0], /aria-describedby="footnote-label"/);
-  assert.match(html, /<li id="user-content-fn-1">/);
-  assert.match(links[1], /href="#user-content-fnref-1"/);
-  assert.ok(links[1].includes(`aria-label="${fr["markdown.footnoteBack"]}"`), links[1]);
+  assert.equal(links.length, 4);
+  for (const [index, label] of labels.entries()) {
+    const prefix = label.replace(/footnote-label$/, "");
+    const [reference, backlink] = links.slice(2 * index, 2 * index + 2);
+    assert.ok(reference.includes(`id="${prefix}fnref-1"`), reference);
+    assert.ok(reference.includes(`href="#${prefix}fn-1"`), reference);
+    assert.ok(reference.includes(`aria-describedby="${label}"`), reference);
+    assert.ok(html.includes(`<li id="${prefix}fn-1">`));
+    assert.ok(backlink.includes(`href="#${prefix}fnref-1"`), backlink);
+    assert.ok(backlink.includes(`aria-label="${fr["markdown.footnoteBack"]}"`), backlink);
+  }
 });
 
 test("footnote labels use the UI language inside a differently localized exercise", () => {
@@ -177,6 +196,6 @@ test("footnote labels use the UI language inside a differently localized exercis
   assert.match(html, /^<article lang="fr">/);
   assert.match(html, /<h2[^>]*lang="en"[^>]*>Footnotes<\/h2>/);
   assert.match(html, /<a[^>]*data-footnote-backref[^>]*lang="en"[^>]*>/);
-  assert.match(html, /<li id="user-content-fn-1">\s*<p>Détail\./);
+  assert.match(html, /<li id="user-content-[^"]+-fn-1">\s*<p>Détail\./);
   assert.equal((html.match(/lang="en"/g) ?? []).length, 2);
 });

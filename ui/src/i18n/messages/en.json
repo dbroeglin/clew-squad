@@ -23,6 +23,7 @@
   "tutor.simulate": "Simulated AI hint",
   "tutor.authored": "Authored",
   "tutor.ai": "AI",
+  "tutor.incomplete": "Incomplete",
   "tutor.exhausted": "No further authored hints are available for this exercise.",
   "tutor.loading": "Getting the hint…",
   "tutor.quotaOrEntitlement": "The AI hint quota has been reached or your account does not include access.",
