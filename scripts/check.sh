@@ -43,9 +43,10 @@ if $fast; then
   fi
 fi
 
-# The desktop crate embeds ui/dist at compile time, so Rust checks need a UI
-# build first.
-if $run_rust && [ ! -d ui/dist ]; then run_ui=true; fi
+# The desktop crate embeds ui/dist at compile time, and its contract example
+# (built by --all-features) embeds ui/dist-contract, which the UI tests build.
+# Rust checks need both first.
+if $run_rust && { [ ! -d ui/dist ] || [ ! -d ui/dist-contract ]; }; then run_ui=true; fi
 
 step() { printf '\n==> %s\n' "$*"; }
 
@@ -83,8 +84,19 @@ if $run_ui; then
   step "i18n keys";        "${pnpm[@]}" check:i18n
   step "lint";             "${pnpm[@]}" lint
   step "typecheck";        "${pnpm[@]}" typecheck
-  step "ui tests";         "${pnpm[@]}" test
+  # The Tauri adapter's contract test builds the desktop shell, which embeds
+  # ui/dist, and runs cargo alongside the HTTP adapter's test. Build the UI and
+  # install the pinned toolchain first so rustup does not download it twice at
+  # once. The test opens a window: use a virtual display on headless Linux.
   step "ui build";         "${pnpm[@]}" exec vite build --logLevel warn
+  if command -v rustup >/dev/null 2>&1; then
+    step "rust toolchain"; (cd "$root" && rustup toolchain install)
+  fi
+  display=()
+  if [ "$(uname -s)" = Linux ] && [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v xvfb-run >/dev/null 2>&1; then
+    display=(xvfb-run -a)
+  fi
+  step "ui tests";         ${display[@]+"${display[@]}"} "${pnpm[@]}" test
   cd "$root"
 fi
 

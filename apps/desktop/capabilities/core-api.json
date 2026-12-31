@@ -1,0 +1,17 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "core-api",
+  "description": "Lets the bundled UI in the main window call the CoreApi commands. No core or plugin permissions: hint streams use per-call channels, not global events.",
+  "local": true,
+  "windows": ["main"],
+  "permissions": [
+    "allow-list-packs",
+    "allow-get-exercise",
+    "allow-next-hint",
+    "allow-cancel-hint",
+    "allow-record-progress",
+    "allow-consent-status",
+    "allow-give-consent",
+    "allow-withdraw-consent"
+  ]
+}

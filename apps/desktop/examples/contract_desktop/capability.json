@@ -1,0 +1,12 @@
+{
+  "identifier": "contract-probes",
+  "description": "Test probes for the contract suite. Granted at runtime by the contract_desktop example only.",
+  "local": true,
+  "windows": ["main"],
+  "permissions": [
+    "allow-contract-reset",
+    "allow-contract-hint-requests",
+    "allow-contract-hint-stopped",
+    "allow-contract-report"
+  ]
+}

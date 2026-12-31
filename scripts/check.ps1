@@ -43,9 +43,10 @@ if ($Fast) {
   }
 }
 
-# The desktop crate embeds ui/dist at compile time, so Rust checks need a UI
-# build first.
-if ($runRust -and -not (Test-Path ui/dist)) { $runUi = $true }
+# The desktop crate embeds ui/dist at compile time, and its contract example
+# (built by --all-features) embeds ui/dist-contract, which the UI tests build.
+# Rust checks need both first.
+if ($runRust -and -not ((Test-Path ui/dist) -and (Test-Path ui/dist-contract))) { $runUi = $true }
 
 if ($runRust) {
   # A cargo outside rustup silently ignores rust-toolchain.toml.
@@ -79,8 +80,15 @@ if ($runUi) {
     Invoke-Step 'i18n keys' { & $pnpmExe @pnpmArgs check:i18n }
     Invoke-Step 'lint' { & $pnpmExe @pnpmArgs lint }
     Invoke-Step 'typecheck' { & $pnpmExe @pnpmArgs typecheck }
-    Invoke-Step 'ui tests' { & $pnpmExe @pnpmArgs test }
+    # The Tauri adapter's contract test builds the desktop shell, which embeds
+    # ui/dist, and runs cargo alongside the HTTP adapter's test. Build the UI
+    # and install the pinned toolchain first so rustup does not download it
+    # twice at once.
     Invoke-Step 'ui build' { & $pnpmExe @pnpmArgs exec vite build --logLevel warn }
+    if (Get-Command rustup -ErrorAction SilentlyContinue) {
+      Invoke-Step 'rust toolchain' { rustup toolchain install }
+    }
+    Invoke-Step 'ui tests' { & $pnpmExe @pnpmArgs test }
   } finally {
     Pop-Location
   }
