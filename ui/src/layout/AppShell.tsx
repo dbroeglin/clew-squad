@@ -10,6 +10,7 @@ import { ThemeSelect } from "../theme/ThemeSelect";
 import { CourseView } from "../views/CourseView";
 import { CoursesView } from "../views/CoursesView";
 import { TutorView } from "../views/TutorView";
+import { ConsentSettings, type ConsentSettingsProps } from "../consent/ConsentSettings";
 import styles from "./AppShell.module.css";
 import { nextPaneIndex, PANES, type PaneConfig, type ViewId } from "./panes";
 
@@ -25,10 +26,10 @@ export interface AppShellProps {
   api?: CoreApi;
   /** `undefined`: no data source yet; `null`: the courses failed to load. */
   courses: PackSummary[] | null | undefined;
-  mock?: boolean;
+  mock?: ConsentSettingsProps;
 }
 
-export function AppShell({ api, courses, mock = false }: AppShellProps) {
+export function AppShell({ api, courses, mock }: AppShellProps) {
   const intl = useIntl();
   const colorMode = useColorMode();
   const [selectedId, setSelectedId] = useState<string>();
@@ -39,6 +40,7 @@ export function AppShell({ api, courses, mock = false }: AppShellProps) {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== "F6" || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (document.activeElement?.closest("dialog[open]")) return;
       const panes = paneRefs.current;
       const current = panes.findIndex((pane) => pane?.contains(document.activeElement));
       const next = panes[nextPaneIndex(current, panes.length, event.shiftKey)];
@@ -77,6 +79,7 @@ export function AppShell({ api, courses, mock = false }: AppShellProps) {
           <div className={styles.settings}>
             <ThemeSelect />
             <LanguageSelect />
+            {mock && <ConsentSettings {...mock} />}
           </div>
         </header>
         <div className={styles.panes} style={gridTracks}>

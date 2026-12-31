@@ -18,6 +18,7 @@ export interface MockCoreApiOptions {
   pack: Omit<PackSummary, "exercises">;
   exercises: readonly SeedExercise[];
   inventoryVersion: number;
+  consentStorage?: Pick<Storage, "getItem" | "setItem" | "removeItem">;
   /** Scripted producer; a pending read must settle when its signal is aborted. */
   produceAiHint: (exerciseId: string, language: string, signal: AbortSignal) => AsyncIterable<AiFrame>;
   onHintStarted?: () => void;
@@ -27,16 +28,42 @@ function hintError(code: ApiErrorCode): HintEvent {
   return { kind: "error", error: { code } };
 }
 
+export const mockConsentStorageKey = "clew.mockConsentVersion";
+
+type MockCoreApi = CoreApi & {
+  observeConsentStorageChange(value: string | null): void;
+};
+
 export function createMockCoreApi({
-  pack, exercises, inventoryVersion, produceAiHint, onHintStarted,
-}: MockCoreApiOptions): CoreApi {
+  pack, exercises, inventoryVersion, consentStorage, produceAiHint, onHintStarted,
+}: MockCoreApiOptions): MockCoreApi {
   const { id: packId, title: packTitle, language } = pack;
   const catalogue = new Map(exercises.map(({ id, title, markdown, hints }) => [
     id, { id, title, markdown, hints: hints.map(hint => ({ ...hint })) },
   ]));
   const progress = new Map<string, ProgressEvent[]>();
-  let granted = false;
-  const consentStatus = () => ({ inventoryVersion, granted });
+  let grant: AbortController | null = null;
+  let revocationPending = false;
+  const abortGrant = () => {
+    grant?.abort();
+    grant = null;
+  };
+  const currentGrant = () => {
+    if (consentStorage && !revocationPending) {
+      try {
+        if (consentStorage.getItem(mockConsentStorageKey) === String(inventoryVersion)) {
+          grant ??= new AbortController();
+        } else {
+          abortGrant();
+        }
+      } catch (failure) {
+        abortGrant();
+        throw failure;
+      }
+    }
+    return grant;
+  };
+  const consentStatus = () => ({ inventoryVersion, granted: currentGrant() !== null });
 
   function getSeed(id: string) {
     const exercise = catalogue.get(id);
@@ -73,10 +100,19 @@ export function createMockCoreApi({
       return;
     }
 
-    if (!granted || next) {
-      yield hintError(granted ? "invalidRequest" : "consentRequired");
+    let activeGrant: AbortController | null;
+    try {
+      activeGrant = currentGrant();
+    } catch (failure) {
+      console.error("Could not check mock consent for an AI hint", failure);
+      yield hintError("internal");
       return;
     }
+    if (!activeGrant || next) {
+      yield hintError(activeGrant ? "invalidRequest" : "consentRequired");
+      return;
+    }
+    signal = AbortSignal.any([signal, activeGrant.signal]);
 
     let terminal: Exclude<HintEvent, { kind: "chunk" }> = {
       kind: "error", error: { code: "transportFailed" },
@@ -123,6 +159,10 @@ export function createMockCoreApi({
   }
 
   return {
+    observeConsentStorageChange(value) {
+      // The persisted value may already reflect a later re-grant.
+      if (value !== String(inventoryVersion)) abortGrant();
+    },
     async listPacks() {
       return [{ id: packId, title: packTitle, language, exercises: Array.from(
         catalogue.values(), ({ id, title }) => ({ id, title }),
@@ -162,11 +202,17 @@ export function createMockCoreApi({
       if (request.inventoryVersion !== inventoryVersion) {
         throw { code: "consentVersionMismatch" } satisfies ApiError;
       }
-      granted = true;
+      const activeGrant = currentGrant();
+      consentStorage?.setItem(mockConsentStorageKey, String(inventoryVersion));
+      revocationPending = false;
+      grant = activeGrant ?? new AbortController();
       return consentStatus();
     },
     async withdrawConsent() {
-      granted = false;
+      abortGrant();
+      revocationPending = true;
+      consentStorage?.removeItem(mockConsentStorageKey);
+      revocationPending = false;
       return consentStatus();
     },
   };

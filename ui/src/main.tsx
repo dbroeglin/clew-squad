@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useIntl } from "react-intl";
 import { I18nProvider } from "./i18n/I18nProvider";
 import { AppShell } from "./layout/AppShell";
+import type { ConsentSettingsProps } from "./consent/ConsentSettings";
 import type { CoreApi } from "./api/core-api";
 import type { PackSummary } from "./api/dto.generated";
 
@@ -11,7 +12,7 @@ const container = document.getElementById("root");
 if (!container) throw new Error("Missing root element");
 const root = createRoot(container);
 
-function App({ api, mockPacks }: { api?: CoreApi; mockPacks?: PackSummary[] | null }) {
+function App({ mock, mockPacks }: { mock?: ConsentSettingsProps; mockPacks?: PackSummary[] | null }) {
   const intl = useIntl();
   const title = intl.formatMessage(
     { id: "app.windowTitle" },
@@ -21,7 +22,7 @@ function App({ api, mockPacks }: { api?: CoreApi; mockPacks?: PackSummary[] | nu
     document.title = title;
   }, [title]);
 
-  return <AppShell api={api} courses={mockPacks} mock={mockPacks !== undefined} />;
+  return <AppShell api={mock?.api} courses={mockPacks} mock={mock} />;
 }
 
 async function loadMockPacks(api: CoreApi) {
@@ -34,11 +35,12 @@ async function loadMockPacks(api: CoreApi) {
 }
 
 async function start() {
-  const api = __CLEW_USE_MOCK__ ? (await import("./api/mock/sample")).createSampleCoreApi() : undefined;
-  const mockPacks = api ? await loadMockPacks(api) : undefined;
+  const sample = __CLEW_USE_MOCK__ ? await import("./api/mock/sample") : undefined;
+  const mock = sample && { api: sample.createSampleCoreApi(), inventory: sample.consentInventory };
+  const mockPacks = mock && await loadMockPacks(mock.api);
   root.render(
     <I18nProvider>
-      <App api={api} mockPacks={mockPacks} />
+      <App mock={mock} mockPacks={mockPacks} />
     </I18nProvider>,
   );
 }
