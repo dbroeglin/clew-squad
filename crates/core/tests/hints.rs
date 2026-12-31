@@ -260,10 +260,12 @@ async fn ai_requests_are_refused_before_exhaustion_and_without_consent() {
     let spy = Spy::default();
     let service = HintService::new(spy.clone());
 
-    assert_eq!(
-        ai(&service, exercise, true).await,
-        error(ApiErrorCode::InvalidRequest)
-    );
+    for granted in [true, false] {
+        assert_eq!(
+            ai(&service, exercise, granted).await,
+            error(ApiErrorCode::InvalidRequest)
+        );
+    }
     for _ in 0..3 {
         authored(&service, exercise).await;
     }
