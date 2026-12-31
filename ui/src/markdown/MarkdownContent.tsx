@@ -110,33 +110,34 @@ const prepareMathMl: Plugin<[], HtmlRoot> = () => (tree) => {
   });
 };
 
-const components: Components = {
-  a: ({ node, href, children, ...props }) => {
-    // Only parser-generated footnotes may navigate within the current page.
-    const properties = node?.properties;
-    if (href?.startsWith("#") && (properties?.dataFootnoteRef === true || properties?.dataFootnoteBackref === "")) {
-      return <a {...props} href={href}>{children}</a>;
-    }
-    return children;
-  },
-  // Pack v0 has no image assets. Preserve alt text without fetching remote images.
-  img: ({ alt }) => alt,
-};
-
 export function MarkdownContent({ markdown, headings, streaming = false }: {
   markdown: string;
   headings?: Pick<Components, "h1" | "h2" | "h3" | "h4" | "h5" | "h6">;
   streaming?: boolean;
 }) {
   const intl = useIntl();
+  const components: Components = {
+    a: ({ node, href, children, ...props }) => {
+      // Only parser-generated footnotes may navigate within the current page.
+      const backref = node?.properties.dataFootnoteBackref === "";
+      if (href?.startsWith("#") && (backref || node?.properties.dataFootnoteRef === true)) {
+        return <a {...props} href={href} lang={backref ? intl.locale : undefined}>{children}</a>;
+      }
+      return children;
+    },
+    // Pack v0 has no image assets. Preserve alt text without fetching remote images.
+    img: ({ alt }) => alt,
+    ...headings,
+  };
   return (
     <div className={styles.markdown}>
       <Markdown
         skipHtml
-        components={{ ...components, ...headings }}
+        components={components}
         remarkPlugins={[remarkGfm, remarkMath, checkMathFences, ...(streaming ? [keepPendingInlineMath] : [])]}
         remarkRehypeOptions={{
           footnoteLabel: intl.formatMessage({ id: "markdown.footnotes" }),
+          footnoteLabelProperties: { className: ["sr-only"], lang: intl.locale },
           footnoteBackLabel: intl.formatMessage({ id: "markdown.footnoteBack" }),
         }}
         rehypePlugins={[

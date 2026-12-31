@@ -22,11 +22,12 @@ before(async () => {
 
 after(async () => { await server?.close(); });
 
-function render(markdown, { locale = "en", streaming = false } = {}) {
+function render(markdown, { locale = "en", streaming = false, contentLanguage } = {}) {
+  const content = createElement(MarkdownContent, { markdown, streaming });
   return renderToStaticMarkup(createElement(
     IntlProvider,
     { locale, messages: locale === "fr" ? fr : en },
-    createElement(MarkdownContent, { markdown, streaming }),
+    contentLanguage ? createElement("article", { lang: contentLanguage }, content) : content,
   ));
 }
 
@@ -110,4 +111,13 @@ test("GFM footnotes preserve accessible French reference links while authored fr
   assert.match(html, /<li id="user-content-fn-1">/);
   assert.match(links[1], /href="#user-content-fnref-1"/);
   assert.ok(links[1].includes(`aria-label="${fr["markdown.footnoteBack"]}"`), links[1]);
+});
+
+test("footnote labels use the UI language inside a differently localized exercise", () => {
+  const html = render("Texte[^1].\n\n[^1]: Détail.", { locale: "en", contentLanguage: "fr" });
+  assert.match(html, /^<article lang="fr">/);
+  assert.match(html, /<h2[^>]*lang="en"[^>]*>Footnotes<\/h2>/);
+  assert.match(html, /<a[^>]*data-footnote-backref[^>]*lang="en"[^>]*>/);
+  assert.match(html, /<li id="user-content-fn-1">\s*<p>Détail\./);
+  assert.equal((html.match(/lang="en"/g) ?? []).length, 2);
 });
