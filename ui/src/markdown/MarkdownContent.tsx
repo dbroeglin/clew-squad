@@ -111,8 +111,14 @@ const prepareMathMl: Plugin<[], HtmlRoot> = () => (tree) => {
 };
 
 const components: Components = {
-  // Content must not navigate the application webview.
-  a: ({ children }) => children,
+  a: ({ node, href, children, ...props }) => {
+    // Only parser-generated footnotes may navigate within the current page.
+    const properties = node?.properties;
+    if (href?.startsWith("#") && (properties?.dataFootnoteRef === true || properties?.dataFootnoteBackref === "")) {
+      return <a {...props} href={href}>{children}</a>;
+    }
+    return children;
+  },
   // Pack v0 has no image assets. Preserve alt text without fetching remote images.
   img: ({ alt }) => alt,
 };

@@ -98,8 +98,16 @@ test("MathML Core sees styled identifiers while math text remains speakable text
   assert.match(html, /<mtext mathvariant="italic">word<\/mtext>/);
 });
 
-test("GFM footnotes use the French UI catalogue", () => {
-  const html = render("Texte[^1].\n\n[^1]: Détail.", { locale: "fr" });
+test("GFM footnotes preserve accessible French reference links while authored fragments stay inert", () => {
+  const html = render("Texte[^1]. [Lien](#user-content-fn-1)\n\n[^1]: Détail.", { locale: "fr" });
   assert.match(html, /id="footnote-label">Notes de bas de page<\/h2>/);
   assert.doesNotMatch(html, />Footnotes</);
+  const links = [...html.matchAll(/<a\b[^>]*>[^<]*<\/a>/g)].map(([link]) => link);
+  assert.equal(links.length, 2);
+  assert.match(links[0], /id="user-content-fnref-1"/);
+  assert.match(links[0], /href="#user-content-fn-1"/);
+  assert.match(links[0], /aria-describedby="footnote-label"/);
+  assert.match(html, /<li id="user-content-fn-1">/);
+  assert.match(links[1], /href="#user-content-fnref-1"/);
+  assert.ok(links[1].includes(`aria-label="${fr["markdown.footnoteBack"]}"`), links[1]);
 });
