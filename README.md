@@ -99,8 +99,7 @@ git config core.hooksPath .githooks
 - [CI](.github/workflows/ci.yml) runs `scripts/check.sh` on Linux for every
   pull request, and on macOS, Windows and Linux for pushes to `main`, nightly
   and on demand. It uses Node.js 22.13, the minimum in `ui/package.json`.
-  Pull requests that touch only Markdown, `docs/` or `.squad/` pass it without
-  building and skip the audit; such pushes to `main` skip CI. Its
+  Changes that touch only Markdown, `docs/` or `.squad/` skip it. Its
   *Dependency audit* job runs `cargo deny check` ([`deny.toml`](deny.toml)) and
   `pnpm audit --audit-level high`.
 - [PR requirements](.github/workflows/pr-requirements.yml) fails unless the PR
