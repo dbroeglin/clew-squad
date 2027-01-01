@@ -73,7 +73,7 @@ jobs:
           category: /language:${{ matrix.language }}
 
       - name: Save Rust extractor cache
-        if: matrix.language == 'rust' && (github.ref == 'refs/heads/main' || github.head_ref == 'dbroeglin-slow-pr-checks-analysis') && steps.cargo-cache.outputs.cache-hit != 'true'
+        if: matrix.language == 'rust' && github.ref == 'refs/heads/main' && steps.cargo-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.CODEQL_EXTRACTOR_RUST_OPTION_CARGO_TARGET_DIR }}
