@@ -35,7 +35,7 @@ pnpm test
 
 `pnpm build` first runs `pnpm check:i18n`, which fails if a UI string is missing
 in English or French ([i18n guidelines](docs/engineering/i18n.md)). Run
-`pnpm dev` from `ui/` to preview the UI in a regular browser.
+`pnpm dev:mock` from `ui/` to preview the UI in a regular browser without the server.
 
 To open the same UI in the desktop app (NFR-PORT-01), install the
 [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS,
@@ -60,7 +60,11 @@ by the current run.
 Both apps load the sample pack in `packs/sample-pt` and keep learner data in
 the folders listed in [architecture §6](docs/architecture.md#6-data-locations).
 Set `CLEW_DATA_DIR` (desktop) or pass `--data-dir` (server) to start from an
-empty data folder, and set `CLEW_FAKE_AI` to choose the simulated AI scenario.
+empty data folder. For the simulated interruption demo, set
+`VITE_CLEW_SIMULATED_AI=true` when building the UI or starting desktop dev,
+and launch the shell with `CLEW_FAKE_AI=network-loss`. Grant consent in
+Cloud AI settings, then finish the authored hint ladder to see the simulated
+AI action. The default UI build does not expose that action.
 
 ## Core API contracts
 

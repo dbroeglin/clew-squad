@@ -3,6 +3,8 @@ import type { CoreApi } from "../core-api";
 import type { HintEvent, NextHintRequest } from "../dto.generated";
 import { cancelled, errorEvent, isApiError, isHintEvent, transportFailed } from "../wire.ts";
 
+export { isTauri } from "@tauri-apps/api/core";
+
 async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
   try {
     return await invoke<T>(command, args);

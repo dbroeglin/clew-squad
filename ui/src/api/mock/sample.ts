@@ -1,13 +1,22 @@
-import { createMockCoreApi } from "./core-api";
+import { createMockCoreApi, mockConsentStorageKey } from "./core-api";
 import type { ApiError } from "../dto.generated";
-import inventoryMarkdown from "../../../../docs/privacy/ai-data-inventory.md?raw";
-import { readInventory } from "../../consent/inventory";
+import { consentInventory } from "../../consent/currentInventory";
 import sample from "../../../../packs/sample-pt/chapters/01-reduction/iterations.md?raw";
 
 const packId = "fr.prepa.pt.sample";
 const [, title, markdown] = /^---\r?\n[\s\S]*?\r?\n---\r?\n# ([^\r\n]+)\r?\n([\s\S]*)$/.exec(sample) ?? [];
 if (!title || !markdown) throw new Error("Missing title or body in the sample exercise");
-export const consentInventory = readInventory(inventoryMarkdown);
+
+export function subscribeToConsent(api: ReturnType<typeof createSampleCoreApi>, refresh: () => void) {
+  function onStorage(event: StorageEvent) {
+    if (event.key !== mockConsentStorageKey && event.key !== null) return;
+    if (event.storageArea !== window.localStorage) return;
+    api.observeConsentStorageChange(event.newValue);
+    refresh();
+  }
+  window.addEventListener("storage", onStorage);
+  return () => window.removeEventListener("storage", onStorage);
+}
 
 export function readSampleScenario(value: string | null) {
   switch (value) {

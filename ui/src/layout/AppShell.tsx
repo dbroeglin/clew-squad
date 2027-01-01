@@ -21,14 +21,14 @@ const VIEW_TITLES = {
 } as const satisfies Record<ViewId, string>;
 
 export interface AppShellProps {
-  api?: CoreApi;
-  /** `undefined`: no data source yet; `null`: the courses failed to load. */
-  courses: PackSummary[] | null | undefined;
-  mock?: ConsentSettingsProps;
+  api: CoreApi;
+  courses: PackSummary[] | null;
+  mock: boolean;
+  subscribeToConsent?: ConsentSettingsProps["subscribeToConsent"];
   simulateAi?: boolean;
 }
 
-export function AppShell({ api, courses, mock, simulateAi = false }: AppShellProps) {
+export function AppShell({ api, courses, mock, subscribeToConsent, simulateAi = false }: AppShellProps) {
   const intl = useIntl();
   const colorMode = useColorMode();
   const [selectedId, setSelectedId] = useState<string>();
@@ -91,7 +91,7 @@ export function AppShell({ api, courses, mock, simulateAi = false }: AppShellPro
           <div className={styles.settings}>
             <ThemeSelect />
             <LanguageSelect />
-            {mock && <ConsentSettings {...mock} />}
+            <ConsentSettings api={api} mock={mock} onboard={courses !== null} subscribeToConsent={subscribeToConsent} />
           </div>
         </header>
         <div className={styles.panes}>

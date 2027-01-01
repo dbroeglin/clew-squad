@@ -1,23 +1,27 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { FormattedMessage, useIntl } from "react-intl";
+import type { CoreApi } from "../api/core-api";
 import type { ConsentStatus } from "../api/dto.generated";
-import { mockConsentStorageKey, type createMockCoreApi } from "../api/mock/core-api";
-import type { readInventory } from "./inventory";
+import { consentInventory as inventory } from "./currentInventory";
 import styles from "./ConsentSettings.module.css";
 
 export interface ConsentSettingsProps {
-  api: ReturnType<typeof createMockCoreApi>;
-  inventory: ReturnType<typeof readInventory>;
+  api: CoreApi;
+  mock?: boolean;
+  onboard?: boolean;
+  subscribeToConsent?: (refresh: () => void) => () => void;
 }
 
-export function ConsentSettings({ api, inventory }: ConsentSettingsProps) {
+export function ConsentSettings({ api, mock, onboard = true, subscribeToConsent }: ConsentSettingsProps) {
   const intl = useIntl();
   const headingId = useId();
   const statusId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const statusRequest = useRef(0);
   const [status, setStatus] = useState<ConsentStatus>();
+  const [reading, setReading] = useState(true);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<"read" | "grant" | "withdraw">();
   const [previewed, setPreviewed] = useState(false);
@@ -31,40 +35,42 @@ export function ConsentSettings({ api, inventory }: ConsentSettingsProps) {
     }
   }
 
-  const readStatus = useCallback((onboarding: boolean, signal?: AbortSignal) =>
-    api.consentStatus().then(current => {
-      if (signal?.aborted) return;
+  const readStatus = useCallback((onboarding: boolean, signal?: AbortSignal) => {
+    const request = ++statusRequest.current;
+    return api.consentStatus().then(current => {
+      if (signal?.aborted || request !== statusRequest.current) return;
       setStatus(current);
       setPreviewed(false);
       setError(previous => previous === "read" ? undefined : previous);
       if (onboarding && (!current.granted || current.inventoryVersion !== inventory.version)) show();
     }, failure => {
-      console.error("Could not read mock consent status", failure);
-      if (signal?.aborted) return;
+      console.error("Could not read consent status", failure);
+      if (signal?.aborted || request !== statusRequest.current) return;
       setStatus(undefined);
       setPreviewed(false);
       setError("read");
       if (onboarding) show();
-    }), [api, inventory.version]);
+    }).finally(() => {
+      if (!signal?.aborted && request === statusRequest.current) setReading(false);
+    });
+  }, [api]);
 
   useEffect(() => {
     const lifetime = new AbortController();
-    function onStorage(event: StorageEvent) {
-      if (event.key !== mockConsentStorageKey && event.key !== null) return;
-      if (event.storageArea !== window.localStorage) return;
-      api.observeConsentStorageChange(event.newValue);
+    const unsubscribe = subscribeToConsent?.(() => {
+      setReading(true);
       void readStatus(false, lifetime.signal);
-    }
-    window.addEventListener("storage", onStorage);
-    void readStatus(true, lifetime.signal);
+    });
+    void readStatus(onboard, lifetime.signal);
     return () => {
       lifetime.abort();
-      window.removeEventListener("storage", onStorage);
+      unsubscribe?.();
     };
-  }, [api, readStatus]);
+  }, [onboard, subscribeToConsent, readStatus]);
 
   async function updateConsent(next: boolean) {
-    if (pending || !matchesVersion) return;
+    if (pending || reading || !matchesVersion) return;
+    ++statusRequest.current;
     setPending(true);
     setError(undefined);
     setPreviewed(false);
@@ -73,8 +79,10 @@ export function ConsentSettings({ api, inventory }: ConsentSettingsProps) {
       setStatus(next
         ? await api.giveConsent({ inventoryVersion: inventory.version })
         : await api.withdrawConsent());
+      ++statusRequest.current;
+      setReading(false);
     } catch (failure) {
-      console.error("Could not update mock consent", failure);
+      console.error("Could not update consent", failure);
       setError(next ? "grant" : "withdraw");
     } finally {
       setPending(false);
@@ -82,13 +90,16 @@ export function ConsentSettings({ api, inventory }: ConsentSettingsProps) {
   }
 
   async function preview() {
+    const request = statusRequest.current;
     setPreviewed(false);
     try {
       const current = await api.consentStatus();
+      if (request !== statusRequest.current) return;
       setStatus(current);
       setPreviewed(current.granted && current.inventoryVersion === inventory.version);
     } catch (failure) {
       console.error("Could not check mock consent for the simulation", failure);
+      if (request !== statusRequest.current) return;
       setStatus(undefined);
       setError("read");
     }
@@ -98,7 +109,10 @@ export function ConsentSettings({ api, inventory }: ConsentSettingsProps) {
     <>
       <button ref={trigger} className={styles.button} type="button" aria-haspopup="dialog" onClick={() => {
         show();
-        if (error === "read") void readStatus(false);
+        if (!pending) {
+          setReading(true);
+          void readStatus(false);
+        }
       }}>
         <FormattedMessage id="consent.settings" />
       </button>
@@ -136,21 +150,22 @@ export function ConsentSettings({ api, inventory }: ConsentSettingsProps) {
         <p><FormattedMessage id="consent.retention" /></p>
         <p><FormattedMessage id="consent.withdrawal" /></p>
         <p role="status" id={statusId}>
-          <FormattedMessage id={pending ? "consent.saving" : error === "withdraw" ? "consent.withdrawError" :
+          <FormattedMessage id={pending ? "consent.saving" : reading ? "consent.checking" :
+            error === "withdraw" ? "consent.withdrawError" :
             error ? "consent.error" :
             !matchesVersion ? "consent.unavailable" : granted ? "consent.granted" : "consent.notGranted"} />
           {previewed && <> <FormattedMessage id="consent.previewResult" /></>}
         </p>
         <div className={styles.actions}>
-          <button type="button" className={styles.button} disabled={!matchesVersion} aria-disabled={pending || undefined}
+          <button type="button" className={styles.button} disabled={reading || !matchesVersion} aria-disabled={pending || undefined}
             onClick={() => void updateConsent(!granted && error !== "withdraw")}>
             <FormattedMessage id={error === "withdraw" ? "consent.retryWithdrawal" :
               granted ? "consent.withdraw" : "consent.grant"} />
           </button>
-          <button type="button" className={styles.button} disabled={pending || !granted}
+          {mock && <button type="button" className={styles.button} disabled={reading || pending || !granted}
             aria-describedby={statusId} onClick={() => void preview()}>
             <FormattedMessage id="consent.preview" />
-          </button>
+          </button>}
         </div>
       </dialog>
     </>

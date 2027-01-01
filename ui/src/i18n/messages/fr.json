@@ -75,6 +75,7 @@
   "consent.notGranted": "L’action d’IA simulée est désactivée. Elle nécessite votre consentement pour cette version.",
   "consent.unavailable": "Le consentement n’est pas disponible. L’action d’IA simulée est désactivée.",
   "consent.saving": "Enregistrement de votre choix…",
+  "consent.checking": "Vérification de votre choix enregistré…",
   "consent.error": "Clew n’a pas pu lire ou enregistrer votre choix. L’action d’IA simulée est désactivée.",
   "consent.withdrawError": "L’action d’IA simulée est désactivée pour cette session, mais Clew n’a pas pu supprimer votre consentement enregistré. Réessayez de le retirer avant de redémarrer Clew.",
   "consent.retryWithdrawal": "Réessayer de retirer mon consentement",
