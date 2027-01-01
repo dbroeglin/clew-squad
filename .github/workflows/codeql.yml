@@ -1,14 +1,19 @@
 name: CodeQL
 
-# Advanced setup with the same languages, triggers, paths and query suite as
-# the default setup it replaces (#81). It adds only two things: a persistent
-# target directory for the Rust extractor, and a stub ui/dist so
-# tauri::generate_context! expands in the desktop app during extraction.
+# Advanced setup with the same languages and query suite as the default setup
+# it replaces (#81). It adds a persistent target directory for the Rust
+# extractor, and a stub ui/dist so tauri::generate_context! expands in the
+# desktop app during extraction. PRs that change only Markdown skip it (D10 in
+# #81): no analysed language reads .md files, and pushes to main and the weekly
+# run still scan everything. CodeQL is not a required check, so a skipped run
+# does not block merging.
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+    paths-ignore:
+      - '**/*.md'
   schedule:
     - cron: '41 4 * * 1'
   workflow_dispatch:
