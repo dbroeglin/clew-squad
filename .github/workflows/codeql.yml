@@ -97,8 +97,9 @@ jobs:
         run: |
           # Entries restored or saved since this run started may be the ones
           # this run uses; a concurrent PR can also touch an older entry, so
-          # access order alone cannot identify the live one. Keep both.
-          STARTED=$(gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT" --jq .run_started_at)
+          # access order alone cannot identify the live one. Keep both. Use
+          # attempt 1, because a partial re-run keeps jobs from earlier attempts.
+          STARTED=$(gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/attempts/1" --jq .run_started_at)
           export STARTED
           gh cache list --ref refs/heads/main --key codeql-rust-cargo- --sort last_accessed_at --order desc --limit 100 \
             --json id,key,lastAccessedAt \
