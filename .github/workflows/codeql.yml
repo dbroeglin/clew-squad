@@ -2,8 +2,8 @@ name: CodeQL
 
 # Advanced setup with the same languages, triggers, paths and query suite as
 # the default setup it replaces (#81). It adds only two things: a persistent
-# target directory for the Rust extractor, and stub UI build directories so
-# tauri::generate_context! expands during extraction.
+# target directory for the Rust extractor, and a stub ui/dist so
+# tauri::generate_context! expands in the desktop app during extraction.
 on:
   push:
     branches: [main]
@@ -53,15 +53,12 @@ jobs:
           key: codeql-rust-cargo-${{ hashFiles('rust-toolchain.toml', '**/Cargo.lock', '**/Cargo.toml') }}
           restore-keys: codeql-rust-cargo-
 
-      # The desktop app and its contract example embed ui/dist and
-      # ui/dist-contract at compile time. Without them tauri::generate_context!
-      # fails to expand and those entry points are only partly analysed.
-      - name: Stub UI build directories
+      # The desktop app embeds ui/dist at compile time. Without it
+      # tauri::generate_context! fails to expand and main.rs is only partly
+      # analysed.
+      - name: Stub ui/dist
         if: matrix.language == 'rust'
-        run: |
-          for dir in ui/dist ui/dist-contract; do
-            mkdir -p "$dir" && echo '<!doctype html>' > "$dir/index.html"
-          done
+        run: mkdir -p ui/dist && echo '<!doctype html>' > ui/dist/index.html
 
       - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
@@ -79,8 +76,8 @@ jobs:
           path: ${{ env.CODEQL_EXTRACTOR_RUST_OPTION_CARGO_TARGET_DIR }}
           key: ${{ steps.cargo-cache.outputs.cache-primary-key }}
 
-  # Keeps only the most recently used extractor cache on main, as the
-  # prune-caches job in ci.yml does for rust-cache. It runs after analyze so
+  # Prunes superseded extractor caches on main, as the prune-caches job in
+  # ci.yml does for rust-cache. It runs after analyze so
   # that a newly saved entry is already there.
   prune-cache:
     name: Prune superseded extractor caches
@@ -94,12 +91,19 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - name: Delete all but the most recently used entry
+      - name: Delete superseded entries
         # Explicit bash adds pipefail, so a failed listing fails the step.
         shell: bash
         run: |
+          # Entries restored or saved since this run started may be the ones
+          # this run uses; a concurrent PR can also touch an older entry, so
+          # access order alone cannot identify the live one. Keep both. Use
+          # attempt 1, because a partial re-run keeps jobs from earlier attempts.
+          STARTED=$(gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/attempts/1" --jq .run_started_at)
+          export STARTED
           gh cache list --ref refs/heads/main --key codeql-rust-cargo- --sort last_accessed_at --order desc --limit 100 \
-            --json id,key --jq '.[1:][] | "\(.id) \(.key)"' |
+            --json id,key,lastAccessedAt \
+            --jq '.[1:][] | select(.lastAccessedAt[:19] < (env.STARTED[:19])) | "\(.id) \(.key)"' |
           while read -r id key; do
             echo "Deleting $key"
             gh cache delete "$id"
