@@ -102,6 +102,8 @@ jobs:
       GH_REPO: ${{ github.repository }}
     steps:
       - name: Delete all but the most recently used entry per OS
+        # Explicit bash adds pipefail, so a failed listing fails the step.
+        shell: bash
         run: |
           for prefix in v0-rust-rust-Linux- v0-rust-rust-macOS- v0-rust-rust-Windows-; do
             gh cache list --ref refs/heads/main --key "$prefix" --sort last_accessed_at --order desc --limit 100 \

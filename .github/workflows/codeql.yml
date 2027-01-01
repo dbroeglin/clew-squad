@@ -95,6 +95,8 @@ jobs:
       GH_REPO: ${{ github.repository }}
     steps:
       - name: Delete all but the most recently used entry
+        # Explicit bash adds pipefail, so a failed listing fails the step.
+        shell: bash
         run: |
           gh cache list --ref refs/heads/main --key codeql-rust-cargo- --sort last_accessed_at --order desc --limit 100 \
             --json id,key --jq '.[1:][] | "\(.id) \(.key)"' |
