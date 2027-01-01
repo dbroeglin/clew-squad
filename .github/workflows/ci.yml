@@ -55,8 +55,10 @@ jobs:
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          # Shared so copilot-setup-steps can reuse main's cache.
-          shared-key: rust-${{ runner.os }}
+          # Shared so copilot-setup-steps can reuse main's cache. rust-cache
+          # does not hash the root manifest, so add it: a [profile] change
+          # must start a new cache instead of reusing stale artifacts.
+          shared-key: rust-${{ runner.os }}-${{ hashFiles('Cargo.toml') }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # Installs the pnpm version pinned by packageManager in ui/package.json.
@@ -81,6 +83,36 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: scripts/check.ps1
+
+  # rust-cache saves a new entry on main whenever Cargo.lock, a manifest or
+  # the toolchain changes, and never deletes the old one. Superseded entries
+  # push live ones out of the 10 GB quota. Keep only the most recently used
+  # entry per OS: this run's restore or save just touched it. codeql.yml
+  # prunes its own cache the same way.
+  prune-caches:
+    name: Prune superseded caches
+    needs: checks
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Delete all but the most recently used entry per OS
+        # Explicit bash adds pipefail, so a failed listing fails the step.
+        shell: bash
+        run: |
+          for prefix in v0-rust-rust-Linux- v0-rust-rust-macOS- v0-rust-rust-Windows-; do
+            gh cache list --ref refs/heads/main --key "$prefix" --sort last_accessed_at --order desc --limit 100 \
+              --json id,key --jq '.[1:][] | "\(.id) \(.key)"' |
+            while read -r id key; do
+              echo "Deleting $key"
+              gh cache delete "$id"
+            done
+          done
 
   security:
     name: Dependency audit
