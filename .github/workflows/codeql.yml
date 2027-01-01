@@ -2,7 +2,7 @@ name: CodeQL
 
 # Advanced setup with the same languages, triggers, paths and query suite as
 # the default setup it replaces (#81). It adds only two things: a persistent
-# target directory for the Rust extractor, and a stub ui/dist so
+# target directory for the Rust extractor, and stub UI build directories so
 # tauri::generate_context! expands during extraction.
 on:
   push:
@@ -53,11 +53,15 @@ jobs:
           key: codeql-rust-cargo-${{ hashFiles('rust-toolchain.toml', '**/Cargo.lock', '**/Cargo.toml') }}
           restore-keys: codeql-rust-cargo-
 
-      # apps/desktop embeds ui/dist at compile time. Without it the macro
-      # fails to expand and the desktop entry points are only partly analysed.
-      - name: Stub ui/dist
+      # The desktop app and its contract example embed ui/dist and
+      # ui/dist-contract at compile time. Without them tauri::generate_context!
+      # fails to expand and those entry points are only partly analysed.
+      - name: Stub UI build directories
         if: matrix.language == 'rust'
-        run: mkdir -p ui/dist && echo '<!doctype html>' > ui/dist/index.html
+        run: |
+          for dir in ui/dist ui/dist-contract; do
+            mkdir -p "$dir" && echo '<!doctype html>' > "$dir/index.html"
+          done
 
       - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
