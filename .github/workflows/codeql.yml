@@ -78,3 +78,27 @@ jobs:
         with:
           path: ${{ env.CODEQL_EXTRACTOR_RUST_OPTION_CARGO_TARGET_DIR }}
           key: ${{ steps.cargo-cache.outputs.cache-primary-key }}
+
+  # Keeps only the most recently used extractor cache on main, as the
+  # prune-caches job in ci.yml does for rust-cache. It runs after analyze so
+  # that a newly saved entry is already there.
+  prune-cache:
+    name: Prune superseded extractor caches
+    needs: analyze
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Delete all but the most recently used entry
+        run: |
+          gh cache list --ref refs/heads/main --key codeql-rust-cargo- --sort last_accessed_at --order desc --limit 100 \
+            --json id,key --jq '.[1:][] | "\(.id) \(.key)"' |
+          while read -r id key; do
+            echo "Deleting $key"
+            gh cache delete "$id"
+          done
