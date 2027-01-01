@@ -24,7 +24,7 @@ When GitHub is in use, open a PR against `main` and use a **merge commit** after
   2. Request the review with `gh pr edit <N> --add-reviewer @copilot`. Re-request it after significant pushes.
   3. Wait for the review. Handle every Copilot comment: fix it, or reply in the thread explaining why not. Then resolve the thread. Read threads with the `reviewThreads` field and resolve them with the `resolveReviewThread` mutation through `gh api graphql`. Record the outcome in the PR.
   4. Merge (merge commit) only when CI passes and no review thread is unresolved.
-- **Required checks:** The `Main PR gates` GitHub ruleset requires a PR to merge into `main` and requires `Checks (ubuntu-24.04)` and `Requirement IDs cited` from GitHub Actions. They report on every PR, including docs-only changes. Dependabot is exempt from the PR body requirement, not the check itself. GitHub does not require an approving review; the repository owner retains administrator bypass.
+- **Required checks:** The `Main PR gates` GitHub ruleset requires a PR to merge into `main` and requires `Checks (ubuntu-24.04)`, `Requirement IDs cited`, and `Dependency audit` from GitHub Actions. They report on every PR, including docs-only changes. Dependabot is exempt from the PR body requirement, not the check itself. GitHub does not require an approving review; the repository owner retains administrator bypass.
 - **Other checks:** Do not merge while another check is failing or pending. Fix the failure, or record why the check is unrelated in the PR and get the reviewer's agreement first.
 - **Code scanning:** GitHub CodeQL default setup scans Rust, JavaScript/TypeScript and GitHub Actions with the default query suite. It is not a required merge check.
 
