@@ -35,12 +35,14 @@ jobs:
       fail-fast: false
       matrix:
         language: [actions, javascript-typescript, rust]
-    env:
-      # The extractor runs cargo to load both workspaces (the root one and
-      # spikes/copilot-sdk). By default it uses a scratch target directory.
-      CODEQL_EXTRACTOR_RUST_OPTION_CARGO_TARGET_DIR: ${{ github.workspace }}/../codeql-cargo-target
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The extractor runs cargo to load both workspaces (the root one and
+      # spikes/copilot-sdk). By default it uses a scratch target directory.
+      - name: Set Rust extractor target directory
+        if: matrix.language == 'rust'
+        run: echo "CODEQL_EXTRACTOR_RUST_OPTION_CARGO_TARGET_DIR=$RUNNER_TEMP/codeql-cargo-target" >> "$GITHUB_ENV"
 
       - name: Restore Rust extractor cache
         if: matrix.language == 'rust'
