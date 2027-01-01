@@ -119,6 +119,36 @@ async fn step_4_lists_the_sample_pack_and_reads_its_markdown() {
 }
 
 #[tokio::test]
+async fn step_4_normalizes_crlf_exercise_markdown() {
+    let root = tempfile::tempdir().unwrap();
+    let pack = root.path().join("packs/sample-pt");
+    let chapter = pack.join("chapters/01-reduction");
+    fs::create_dir_all(&chapter).unwrap();
+    fs::copy(packs().join("sample-pt/pack.yaml"), pack.join("pack.yaml")).unwrap();
+    fs::write(
+        chapter.join("index.md"),
+        "---\r\nid: ch-reduction\r\n---\r\n# Reduction\r\n",
+    )
+    .unwrap();
+    fs::write(
+        chapter.join("iterations.md"),
+        "---\r\nid: ex-iterations\r\n---\r\n# Iterations\r\n\r\nSoit\r\n\r\n$A$.\r\n",
+    )
+    .unwrap();
+    let core = LocalCore::open(
+        &[root.path().join("packs")],
+        &root.path().join("data"),
+        FakeScenario::Complete,
+    )
+    .unwrap();
+
+    assert_eq!(
+        core.get_exercise(id()).await.unwrap().markdown,
+        "Soit\n\n$A$."
+    );
+}
+
+#[tokio::test]
 async fn step_4_a_broken_pack_is_skipped_or_reported_not_a_crash() {
     let broken = tempfile::tempdir().unwrap();
     fs::create_dir(broken.path().join("bad")).unwrap();

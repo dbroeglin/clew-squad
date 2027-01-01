@@ -460,6 +460,15 @@ impl Loader {
 
     // ---- Markdown items ----
 
+    fn read_markdown(&mut self, path: &Path) -> Option<String> {
+        let text = self.read(path)?;
+        Some(if text.contains("\r\n") {
+            text.replace("\r\n", "\n")
+        } else {
+            text
+        })
+    }
+
     fn document<'t, T: DeserializeOwned>(
         &mut self,
         path: &Path,
@@ -597,7 +606,7 @@ impl Loader {
     }
 
     fn parse_chapter(&mut self, path: &Path) -> Option<(Chapter, Origin)> {
-        let text = self.read(path)?;
+        let text = self.read_markdown(path)?;
         let (doc, front_matter, origin) = self.document::<ChapterFrontMatter>(path, &text)?;
         let body = self.body(path, &doc)?;
         for heading in &body.headings[1..] {
@@ -616,7 +625,7 @@ impl Loader {
     }
 
     fn parse_exercise(&mut self, path: &Path) -> Option<ExerciseDraft> {
-        let text = self.read(path)?;
+        let text = self.read_markdown(path)?;
         let (doc, front_matter, origin) = self.document::<ExerciseFrontMatter>(path, &text)?;
         if front_matter
             .difficulty
@@ -717,7 +726,7 @@ impl Loader {
     }
 
     fn parse_solution(&mut self, path: &Path) -> Option<SolutionDraft> {
-        let text = self.read(path)?;
+        let text = self.read_markdown(path)?;
         let (doc, front_matter, origin) = self.document::<SolutionFrontMatter>(path, &text)?;
         let body = self.body(path, &doc)?;
         let headings = &body.headings;
