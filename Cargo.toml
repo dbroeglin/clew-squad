@@ -14,3 +14,24 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.94"
 publish = false
+
+# Keeps file and line numbers in backtraces but drops variable and type debug
+# info. This roughly halves target/ and the CI Rust cache, and speeds up linking.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+# The Copilot SDK gunzips and compares its bundled runtime on every install
+# check. Unoptimized, this takes about 11 s per clew-ai test that uses it.
+[profile.dev.package.flate2]
+opt-level = 3
+[profile.dev.package.miniz_oxide]
+opt-level = 3
+[profile.dev.package.adler2]
+opt-level = 3
+[profile.dev.package.simd-adler32]
+opt-level = 3
+[profile.dev.package.crc32fast]
+opt-level = 3

@@ -82,6 +82,33 @@ jobs:
         shell: pwsh
         run: scripts/check.ps1
 
+  # rust-cache and the CodeQL Rust extractor cache save a new entry on main
+  # whenever Cargo.lock, a manifest or the toolchain changes, and never delete
+  # the old one. Superseded entries push live ones out of the 10 GB quota.
+  # Keep only the newest entry per prefix.
+  prune-caches:
+    name: Prune superseded caches
+    needs: checks
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Delete all but the newest entry per prefix
+        run: |
+          for prefix in v0-rust-rust-Linux- v0-rust-rust-macOS- v0-rust-rust-Windows- codeql-rust-cargo-; do
+            gh cache list --ref refs/heads/main --key "$prefix" --sort created_at --order desc --limit 100 \
+              --json id,key --jq '.[1:][] | "\(.id) \(.key)"' |
+            while read -r id key; do
+              echo "Deleting $key"
+              gh cache delete "$id"
+            done
+          done
+
   security:
     name: Dependency audit
     runs-on: ubuntu-24.04
