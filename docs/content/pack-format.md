@@ -31,7 +31,7 @@ Status: v0 (2026-12-30). Owner: Lisa (content), Kaveh (format review). Decision:
 - Chapters are ordered by directory name and exercises by file name, comparing the UTF-8 names byte by byte (case-sensitive). Use a numeric prefix (`01-`, `02-`) to set the order.
 - File and directory names give only the type and order. An item's identity is always its `id` (ADR-0013): renaming or moving a file keeps its ID.
 - Naming a solution file after its exercise (`<name>.solution.md`) is a convention for authors. The link to the exercise is its `exercise` field (§ 7), not its file name.
-- Files are UTF-8. Every `.md` item starts with a YAML front-matter block between `---` lines.
+- Files are UTF-8. Every `.md` item starts with a YAML front-matter block between `---` lines. The pack loader normalizes CRLF to LF when reading Markdown.
 - Images (`assets/`) are not part of v0 (FR-CONTENT-09, M2).
 
 ### Headings and errors

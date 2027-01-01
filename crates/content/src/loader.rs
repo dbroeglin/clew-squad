@@ -460,6 +460,15 @@ impl Loader {
 
     // ---- Markdown items ----
 
+    fn read_markdown(&mut self, path: &Path) -> Option<String> {
+        let text = self.read(path)?;
+        Some(if text.contains("\r\n") {
+            text.replace("\r\n", "\n")
+        } else {
+            text
+        })
+    }
+
     fn document<'t, T: DeserializeOwned>(
         &mut self,
         path: &Path,
@@ -597,7 +606,7 @@ impl Loader {
     }
 
     fn parse_chapter(&mut self, path: &Path) -> Option<(Chapter, Origin)> {
-        let text = self.read(path)?;
+        let text = self.read_markdown(path)?;
         let (doc, front_matter, origin) = self.document::<ChapterFrontMatter>(path, &text)?;
         let body = self.body(path, &doc)?;
         for heading in &body.headings[1..] {
@@ -616,7 +625,7 @@ impl Loader {
     }
 
     fn parse_exercise(&mut self, path: &Path) -> Option<ExerciseDraft> {
-        let text = self.read(path)?;
+        let text = self.read_markdown(path)?;
         let (doc, front_matter, origin) = self.document::<ExerciseFrontMatter>(path, &text)?;
         if front_matter
             .difficulty
@@ -717,7 +726,7 @@ impl Loader {
     }
 
     fn parse_solution(&mut self, path: &Path) -> Option<SolutionDraft> {
-        let text = self.read(path)?;
+        let text = self.read_markdown(path)?;
         let (doc, front_matter, origin) = self.document::<SolutionFrontMatter>(path, &text)?;
         let body = self.body(path, &doc)?;
         let headings = &body.headings;
@@ -1236,6 +1245,38 @@ mod tests {
         let authored = solution.authored.as_ref().unwrap();
         assert_eq!(authored.answered_parts, ["q1", "q2", "q3"]);
         assert!(authored.body.starts_with("### Question 1"));
+    }
+
+    #[test]
+    fn normalizes_crlf_in_every_markdown_item() {
+        let dir = valid_pack();
+        let chapter_dir = dir.path().join("chapters/01-one");
+        for (file, from, to) in [
+            ("index.md", "Intro.\n", "Intro.\n\nMore.\n"),
+            ("ex.md", "Statement.\n", "Statement.\n\nMore.\n"),
+        ] {
+            let text = fs::read_to_string(chapter_dir.join(file)).unwrap();
+            fs::write(chapter_dir.join(file), text.replace(from, to)).unwrap();
+        }
+        let lf = load_pack(dir.path()).unwrap();
+        for file in ["index.md", "ex.md", "ex.solution.md"] {
+            let text = fs::read_to_string(chapter_dir.join(file)).unwrap();
+            fs::write(chapter_dir.join(file), text.replace('\n', "\r\n")).unwrap();
+        }
+        let crlf = load_pack(dir.path()).unwrap();
+
+        let chapter = &crlf.chapters[0];
+        let exercise = &chapter.exercises[0];
+        let solution = exercise.solution.as_ref().unwrap();
+        assert_eq!(chapter.introduction, "Intro.\n\nMore.");
+        assert_eq!(exercise.statement, "Statement.\n\nMore.");
+        assert_eq!(exercise.parts[0].body, "First.");
+        assert_eq!(solution.hints[0].body, "Nudge.");
+        assert_eq!(
+            solution.authored.as_ref().unwrap().body,
+            "### Q1 <!-- part=q1 -->\n\nAnswer."
+        );
+        assert_eq!(crlf.chapters, lf.chapters);
     }
 
     #[test]
