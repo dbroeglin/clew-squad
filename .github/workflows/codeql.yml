@@ -76,8 +76,8 @@ jobs:
           path: ${{ env.CODEQL_EXTRACTOR_RUST_OPTION_CARGO_TARGET_DIR }}
           key: ${{ steps.cargo-cache.outputs.cache-primary-key }}
 
-  # Keeps only the most recently used extractor cache on main, as the
-  # prune-caches job in ci.yml does for rust-cache. It runs after analyze so
+  # Prunes superseded extractor caches on main, as the prune-caches job in
+  # ci.yml does for rust-cache. It runs after analyze so
   # that a newly saved entry is already there.
   prune-cache:
     name: Prune superseded extractor caches
@@ -91,12 +91,18 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - name: Delete all but the most recently used entry
+      - name: Delete superseded entries
         # Explicit bash adds pipefail, so a failed listing fails the step.
         shell: bash
         run: |
+          # Entries restored or saved since this run started may be the ones
+          # this run uses; a concurrent PR can also touch an older entry, so
+          # access order alone cannot identify the live one. Keep both.
+          STARTED=$(gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT" --jq .run_started_at)
+          export STARTED
           gh cache list --ref refs/heads/main --key codeql-rust-cargo- --sort last_accessed_at --order desc --limit 100 \
-            --json id,key --jq '.[1:][] | "\(.id) \(.key)"' |
+            --json id,key,lastAccessedAt \
+            --jq '.[1:][] | select(.lastAccessedAt[:19] < (env.STARTED[:19])) | "\(.id) \(.key)"' |
           while read -r id key; do
             echo "Deleting $key"
             gh cache delete "$id"

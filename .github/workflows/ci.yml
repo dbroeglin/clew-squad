@@ -86,9 +86,9 @@ jobs:
 
   # rust-cache saves a new entry on main whenever Cargo.lock, a manifest or
   # the toolchain changes, and never deletes the old one. Superseded entries
-  # push live ones out of the 10 GB quota. Keep only the most recently used
-  # entry per OS: this run's restore or save just touched it. codeql.yml
-  # prunes its own cache the same way.
+  # push live ones out of the 10 GB quota. Per OS, keep the most recently used
+  # entry and every entry used since this run started, and delete the rest.
+  # codeql.yml prunes its own cache the same way.
   prune-caches:
     name: Prune superseded caches
     needs: checks
@@ -101,13 +101,19 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - name: Delete all but the most recently used entry per OS
+      - name: Delete superseded entries per OS
         # Explicit bash adds pipefail, so a failed listing fails the step.
         shell: bash
         run: |
+          # Entries restored or saved since this run started may be the ones
+          # this run uses; a concurrent PR can also touch an older entry, so
+          # access order alone cannot identify the live one. Keep both.
+          STARTED=$(gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT" --jq .run_started_at)
+          export STARTED
           for prefix in v0-rust-rust-Linux- v0-rust-rust-macOS- v0-rust-rust-Windows-; do
             gh cache list --ref refs/heads/main --key "$prefix" --sort last_accessed_at --order desc --limit 100 \
-              --json id,key --jq '.[1:][] | "\(.id) \(.key)"' |
+              --json id,key,lastAccessedAt \
+              --jq '.[1:][] | select(.lastAccessedAt[:19] < (env.STARTED[:19])) | "\(.id) \(.key)"' |
             while read -r id key; do
               echo "Deleting $key"
               gh cache delete "$id"
