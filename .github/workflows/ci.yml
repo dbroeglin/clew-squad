@@ -55,8 +55,10 @@ jobs:
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          # Shared so copilot-setup-steps can reuse main's cache.
-          shared-key: rust-${{ runner.os }}
+          # Shared so copilot-setup-steps can reuse main's cache. rust-cache
+          # does not hash the root manifest, so add it: a [profile] change
+          # must start a new cache instead of reusing stale artifacts.
+          shared-key: rust-${{ runner.os }}-${{ hashFiles('Cargo.toml') }}
           save-if: ${{ github.ref == 'refs/heads/main' || github.head_ref == 'dbroeglin-slow-pr-checks-analysis' }}
 
       # Installs the pnpm version pinned by packageManager in ui/package.json.
