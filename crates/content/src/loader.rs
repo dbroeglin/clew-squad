@@ -1248,6 +1248,38 @@ mod tests {
     }
 
     #[test]
+    fn normalizes_crlf_in_every_markdown_item() {
+        let dir = valid_pack();
+        let chapter_dir = dir.path().join("chapters/01-one");
+        for (file, from, to) in [
+            ("index.md", "Intro.\n", "Intro.\n\nMore.\n"),
+            ("ex.md", "Statement.\n", "Statement.\n\nMore.\n"),
+        ] {
+            let text = fs::read_to_string(chapter_dir.join(file)).unwrap();
+            fs::write(chapter_dir.join(file), text.replace(from, to)).unwrap();
+        }
+        let lf = load_pack(dir.path()).unwrap();
+        for file in ["index.md", "ex.md", "ex.solution.md"] {
+            let text = fs::read_to_string(chapter_dir.join(file)).unwrap();
+            fs::write(chapter_dir.join(file), text.replace('\n', "\r\n")).unwrap();
+        }
+        let crlf = load_pack(dir.path()).unwrap();
+
+        let chapter = &crlf.chapters[0];
+        let exercise = &chapter.exercises[0];
+        let solution = exercise.solution.as_ref().unwrap();
+        assert_eq!(chapter.introduction, "Intro.\n\nMore.");
+        assert_eq!(exercise.statement, "Statement.\n\nMore.");
+        assert_eq!(exercise.parts[0].body, "First.");
+        assert_eq!(solution.hints[0].body, "Nudge.");
+        assert_eq!(
+            solution.authored.as_ref().unwrap().body,
+            "### Q1 <!-- part=q1 -->\n\nAnswer."
+        );
+        assert_eq!(crlf.chapters, lf.chapters);
+    }
+
+    #[test]
     fn resolves_items_and_fragments_by_id() {
         let pack = load_pack(SAMPLE).unwrap();
         assert!(matches!(pack.item("ch-reduction"), Some(Item::Chapter(_))));
