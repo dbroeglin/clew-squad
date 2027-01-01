@@ -31,7 +31,10 @@ function ExerciseView({ api, summary }: { api: CoreApi; summary: ExerciseSummary
       (result) => {
         if (signal.aborted || !result) return;
         setExercise(result.exercise);
-        setOpenSaveFailed(result.openSaveFailed);
+        setOpenSaveFailed(false);
+        void result.openSaveFailed.then((failed) => {
+          if (!signal.aborted && failed) setOpenSaveFailed(true);
+        });
       },
       (error: unknown) => {
         if (signal.aborted) return;
